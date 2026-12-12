@@ -1,50 +1,147 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { PlusIcon, ArrowUpTrayIcon, ArrowRightIcon, ClockIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, ArrowUpTrayIcon } from '@heroicons/react/24/outline';
 import { api, DashboardData, StudyTask } from '@/lib/api';
 import { useAuthContext } from '@/context/AuthContext';
 import { CalendarProvider } from '@/context/CalendarContext';
 import BlockModal from '@/components/calendar/BlockModal';
 import ImportModal from '@/components/calendar/ImportModal';
-import { showSuccessToast } from '@/lib/toast';
+import { showSuccessToast, showErrorToast } from '@/lib/toast';
 import TeachingDashboard from './TeachingDashboard';
 import AdminArea from './AdminArea';
-import {isProfessor} from '@/lib/academic';
-import { formatTimeDisplay } from '@/lib/preferences';
+import UniversityDashboardPage from '@/app/university/page';
+import InstagramDashboard from './InstagramDashboard';
+import OnboardingFlow from './OnboardingFlow';
+import { isProfessor } from '@/lib/academic';
+import { isAdminRole } from '@/components/RoleGuard';
 
 function DashboardContent() {
-  const {user, memberships} = useAuthContext();
+  const { user } = useAuthContext();
   const [data, setData] = useState<DashboardData | null>(null);
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [eventOpen, setEventOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+
   const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try { const [overview, deadlines] = await Promise.all([api.getDashboard(), api.getTasks()]); setData(overview); setTasks(deadlines); }
-    catch(e) { setError(e instanceof Error ? e.message : 'Could not load your schedule.'); }
-    finally {setLoading(false);}
+    setLoading(true);
+    setError('');
+    try {
+      const [overview, deadlines] = await Promise.all([api.getDashboard(), api.getTasks()]);
+      setData(overview);
+      setTasks(deadlines);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load your schedule.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
-  useEffect(() => {void load(); const refresh = () => void load(); window.addEventListener('syncshift:schedule-updated', refresh); window.addEventListener('focus', refresh); return () => {window.removeEventListener('syncshift:schedule-updated', refresh); window.removeEventListener('focus', refresh);};}, [load]);
-  const pending = tasks.filter(t => !['completed','done'].includes(t.status)).sort((a,b) => a.deadline.localeCompare(b.deadline)).slice(0,3);
-  return <>
-    <header className="ws-header"><div><div className="ws-kicker">{data ? new Date(data.today.date+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}) : 'Your daily overview'}</div><h1>Your day, in sync.</h1><p>Welcome back{user?.display_name ? `, ${user.display_name.split(' ')[0]}` : ''}. Make room for what matters.</p></div><div className="ws-actions"><button className="ws-button" onClick={() => setImportOpen(true)}><ArrowUpTrayIcon/>Import timetable</button><button className="ws-button primary" onClick={() => setEventOpen(true)}><PlusIcon/>Add event</button></div></header>
-    {error && <div className="notice error" role="alert">{error}<button onClick={load}>Retry</button></div>}
-    {loading && !data ? <div className="ws-panel ws-empty" role="status">Loading your schedule…</div> : data && <>
-      <div className="weekly-summary" aria-label="Weekly hours"><div><span>CLASS TIME · THIS WEEK</span><strong>{data.week.total_class_hours} <span>hrs</span></strong></div><div><span>WORK TIME</span><strong>{data.week.total_shift_hours} <span>/ {data.week.work_limit} hrs</span></strong></div><div><span>PLANNED STUDY</span><strong>{data.study?.planned_hours ?? 0} <span>hrs</span></strong></div></div>
-      <div className="ws-grid"><section className="ws-panel"><div className="ws-panel-header"><h2>Today’s schedule</h2><Link className="ws-link" href="/student/calendar">View calendar →</Link></div>
-        {data.today.blocks.length === 0 ? <div className="ws-empty"><h2>A little breathing room.</h2><p>You have no events scheduled today.</p><button className="ws-button" onClick={() => setEventOpen(true)}>Plan your day</button></div> : data.today.blocks.map((event, index) => <div className="schedule-row" key={`${event.id}-${index}`}><div className="schedule-time">{formatTimeDisplay(event.start_time, user?.time_format)}<small>{formatTimeDisplay(event.end_time, user?.time_format)}</small></div><span className={`schedule-marker ${event.type}`}/><div><h3>{event.title}</h3><p>{event.location || (event.type === 'shift' ? 'Work shift' : event.type === 'study' ? 'Study session' : 'Class')}</p></div><span className={`ws-badge ${event.id < 0 ? 'accent' : ''}`}>{event.source === 'shared_class' ? 'University-managed' : 'Private'}</span></div>)}
-        <div className="ws-panel-header" style={{marginTop:28,marginBottom:0}}><p className="ws-muted" style={{fontSize:12}}>Your work and personal plans are visible only to you.</p></div>
-      </section><aside className="ws-stack"><section className="ws-panel"><div className="ws-panel-header"><h2>Up next</h2><ClockIcon/></div>{data.next_up ? <><span className="ws-badge accent">{data.next_up.label}</span><div className="ws-next-time">{formatTimeDisplay(data.next_up.block.start_time, user?.time_format)} <small>{data.next_up.block.occurrence_date}</small></div><h3>{data.next_up.block.title}</h3><p className="ws-muted">{data.next_up.block.location}</p></> : <p className="ws-muted">Nothing coming up. Enjoy the free time.</p>}</section>
-        <section className="ws-panel"><div className="ws-panel-header"><h2>Upcoming deadlines</h2><Link href="/student/planner" aria-label="Open planner"><ArrowRightIcon/></Link></div>{pending.length ? pending.map(task => <div key={task.id} className="ws-list-row"><strong>{task.title}</strong><p>Due {task.deadline} · {task.total_hours_required} hours</p></div>) : <p className="ws-muted">No pending deadlines. Add a task in Planner.</p>}</section>
-        {data.alerts.length > 0 && <section className="ws-panel"><h2>Needs your attention</h2>{data.alerts.slice(0,3).map((alert,index) => <div key={index} className="ws-list-row"><p>{alert.message}</p><Link className="ws-link" href="/student/calendar">Review in calendar →</Link></div>)}</section>}
-      </aside></div>
-      <section style={{marginTop:32}}><div className="ws-panel-header"><h2>Your classes</h2><Link className="ws-link" href="/classes">All classes →</Link></div><div className="class-grid">{memberships.slice(0,3).map(c => <Link className="ws-panel" href={`/classes/${c.id}`} key={c.id}><span className="ws-badge">{c.role === 'instructor' ? 'Teaching' : 'Learning'}</span><h2 style={{marginTop:12}}>{c.name}</h2></Link>)}{!memberships.length && <div className="ws-panel ws-muted">Join a class to see its timetable alongside your private schedule. <Link className="ws-link" href="/classes">Explore classes →</Link></div>}</div></section>
-    </>}
-    <BlockModal isOpen={eventOpen} onClose={() => {setEventOpen(false); void load();}} defaultType="shift"/>
-    <ImportModal isOpen={importOpen} onClose={() => {setImportOpen(false); void load();}} onToast={showSuccessToast}/>
-  </>;
+
+  useEffect(() => {
+    void load();
+    const refresh = () => void load();
+    window.addEventListener('syncshift:schedule-updated', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('syncshift:schedule-updated', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [load]);
+
+  const handleReplanStudy = async (taskId: number) => {
+    try {
+      const res = await api.replanTask(taskId);
+      if (res.suggested && res.suggested.length > 0) {
+        await api.confirmTaskPlan(taskId, { approved_blocks: res.suggested });
+        showSuccessToast('Study slot automatically rescheduled!');
+        await load();
+      } else {
+        showErrorToast('No free slots found before deadline.');
+      }
+    } catch (err: unknown) {
+      showErrorToast((err as Error).message || 'Failed to replan study slot');
+    }
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto px-4 py-6 pb-20">
+      {/* Header */}
+      <header className="mb-8">
+        <div className="flex items-center justify-between gap-4 mb-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--brand)] mb-1">
+              {data ? new Date(data.today.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : 'Today'}
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+              Hey, {user?.display_name ? user.display_name.split(' ')[0] : 'there'} 👋
+            </h1>
+            <p className="text-sm text-[var(--text-secondary)] mt-1">
+              Your university schedule & personal life, in one social feed.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setImportOpen(true)}
+              className="btn btn-secondary btn-sm"
+            >
+              <ArrowUpTrayIcon className="w-4 h-4" /> Import
+            </button>
+            <button
+              onClick={() => setEventOpen(true)}
+              className="btn btn-primary btn-sm"
+            >
+              <PlusIcon className="w-4 h-4" /> Add Event
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {error && (
+        <div className="mb-6 p-4 rounded-2xl border border-[var(--rose)] bg-[var(--rose-soft)] text-[var(--rose)] flex items-center justify-between gap-4 animate-slide-up">
+          <span className="text-sm font-medium">{error}</span>
+          <button onClick={load} className="text-sm font-semibold underline hover:text-[var(--rose-hover)]">
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loading && !data ? (
+        <div className="flex flex-col items-center justify-center py-20 space-y-4 animate-fade-in">
+          <div className="w-10 h-10 border-4 border-[var(--brand)] border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-medium text-[var(--text-secondary)]">Loading your social feed…</p>
+        </div>
+      ) : (
+        data && (
+          <InstagramDashboard
+            data={data}
+            tasks={tasks}
+            onAddEvent={() => setEventOpen(true)}
+            onImport={() => setImportOpen(true)}
+            onReplanStudy={handleReplanStudy}
+          />
+        )
+      )}
+
+      {/* Modals */}
+      <BlockModal isOpen={eventOpen} onClose={() => { setEventOpen(false); void load(); }} defaultType="shift" />
+      <ImportModal isOpen={importOpen} onClose={() => { setImportOpen(false); void load(); }} onToast={showSuccessToast} />
+
+      {/* First-time Onboarding Flow */}
+      <OnboardingFlow />
+    </div>
+  );
 }
-export default function Dashboard() { const {user}=useAuthContext(); if(user?.institution_role==='super_admin') return <AdminArea/>; if(isProfessor(user?.institution_role)) return <TeachingDashboard/>; return <CalendarProvider><DashboardContent/></CalendarProvider>; }
+
+export default function Dashboard() {
+  const { user } = useAuthContext();
+  if (user?.institution_role === 'super_admin') return <AdminArea />;
+  if (isAdminRole(user?.institution_role)) return <UniversityDashboardPage />;
+  if (isProfessor(user?.institution_role)) return <TeachingDashboard />;
+  return (
+    <CalendarProvider>
+      <DashboardContent />
+    </CalendarProvider>
+  );
+}
