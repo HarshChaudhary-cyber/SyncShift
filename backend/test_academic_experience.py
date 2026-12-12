@@ -14,10 +14,9 @@ client=TestClient(app)
 
 
 def account():
+    from academic_test_support import register_verified_user
     email=f'{uuid.uuid4().hex}@example.edu'
-    response=client.post('/api/v1/auth/register',json={'email':email,'password':'Password123!'})
-    assert response.status_code==200,response.text
-    d=response.json()['data']
+    d=register_verified_user(client,email=email,password='Password123!')
     return {'Authorization':'Bearer '+d['token']},d['user_id'],email
 
 

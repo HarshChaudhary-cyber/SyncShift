@@ -263,6 +263,17 @@ async def verify_microsoft_token(id_token: str, expected_nonce: Optional[str] = 
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={"code": "email_missing", "message": "No email address found in Microsoft token"},
         )
+    if (
+        claims.get("email_verified") is False
+        or str(claims.get("email_verified", "")).lower() == "false"
+        or claims.get("xms_edov") is False
+        or str(claims.get("xms_edov", "")).lower() == "0"
+        or str(claims.get("xms_edov", "")).lower() == "false"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "invalid_token", "message": "Microsoft account email is not verified"},
+        )
 
     return {
         "microsoft_id": str(microsoft_id),

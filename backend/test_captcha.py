@@ -61,16 +61,12 @@ def test_registration_with_invalid_captcha():
 
 
 def test_login_with_valid_captcha():
+    from academic_test_support import register_verified_user
     uid = str(uuid.uuid4())[:8]
     email = f"captcha_login_{uid}@test.edu"
     pwd = "Password123!"
 
-    # Register
-    client.post("/api/v1/auth/register", json={
-        "email": email,
-        "password": pwd,
-        "weekly_work_hour_limit": 20.0,
-    })
+    register_verified_user(client, email=email, password=pwd, weekly_work_hour_limit=20.0)
 
     # Login with valid token
     resp = client.post("/api/v1/auth/login", json={

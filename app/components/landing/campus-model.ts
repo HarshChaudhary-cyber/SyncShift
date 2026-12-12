@@ -90,7 +90,7 @@ export const campusTrees: [number, number, number][] = [
   [-4, 0, 3],
 ];
 export const roleColors: Record<CampusRole, string> = {
-  student: "#8d80d9",
-  professor: "#839faa",
-  administration: "#ac91ce",
+  student: "#3157C8",
+  professor: "#0F766E",
+  administration: "#566176",
 };

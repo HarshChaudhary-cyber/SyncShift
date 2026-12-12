@@ -16,34 +16,21 @@ def test_part_62_and_63_complete_e2e_flow():
     # -------------------------------------------------------------
     uid_a = str(uuid.uuid4())[:8]
     email_a = f"alex_{uid_a}@syncshift.edu"
-    res_reg_a = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email_a,
-            "password": "Password123!",
-            "name": "Alex Student",
-            "weekly_work_hour_limit": 20.0,
-            "minimum_transition_minutes": 30,
-        },
-    )
-    assert res_reg_a.status_code == 200, res_reg_a.text
+    from academic_test_support import register_verified_user
+    data_a = register_verified_user(client, email=email_a, password="Password123!", name="Alex Student", weekly_work_hour_limit=20.0, minimum_transition_minutes=30)
+    class _FakeResp:
+        def json(self): return {"data": data_a}
+    res_reg_a = _FakeResp()
     token_a = res_reg_a.json()["data"]["token"]
     user_a_id = res_reg_a.json()["data"]["user_id"]
     headers_a = {"Authorization": f"Bearer {token_a}"}
 
     uid_b = str(uuid.uuid4())[:8]
     email_b = f"bob_{uid_b}@syncshift.edu"
-    res_reg_b = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email_b,
-            "password": "Password123!",
-            "name": "Bob Student",
-            "weekly_work_hour_limit": 20.0,
-            "minimum_transition_minutes": 15,
-        },
-    )
-    assert res_reg_b.status_code == 200, res_reg_b.text
+    data_b = register_verified_user(client, email=email_b, password="Password123!", name="Bob Student", weekly_work_hour_limit=20.0, minimum_transition_minutes=15)
+    class _FakeRespB:
+        def json(self): return {"data": data_b}
+    res_reg_b = _FakeRespB()
     token_b = res_reg_b.json()["data"]["token"]
     headers_b = {"Authorization": f"Bearer {token_b}"}
 

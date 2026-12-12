@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useUniversity } from '../layout';
+import RoleGuard from '@/components/RoleGuard';
 import AcademicResourcesNav from '@/components/university/AcademicResourcesNav';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { api, AcademicTerm, AcademicTermCreatePayload } from '@/lib/api';
@@ -168,6 +169,10 @@ export default function AcademicTermsPage() {
         return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
     }
   };
+
+  if (!isAdmin) {
+    return <RoleGuard allowedPortal="admin">{null}</RoleGuard>;
+  }
 
   return (
     <div className="space-y-6">

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useUniversity } from '../layout';
+import RoleGuard from '@/components/RoleGuard';
 import AcademicResourcesNav from '@/components/university/AcademicResourcesNav';
 import { api, Department, DepartmentCreatePayload } from '@/lib/api';
 import { BuildingOffice2Icon } from '@heroicons/react/24/outline';
@@ -126,6 +127,10 @@ export default function DepartmentsPage() {
       alert(err instanceof Error ? err.message : 'Failed to deactivate department');
     }
   };
+
+  if (!isAdmin) {
+    return <RoleGuard allowedPortal="admin">{null}</RoleGuard>;
+  }
 
   return (
     <div className="space-y-6">

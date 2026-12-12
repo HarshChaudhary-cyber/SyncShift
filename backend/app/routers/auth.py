@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone as dt_timezone
 from typing import Optional
+import logging
 import re
 import secrets
 import zoneinfo
@@ -30,15 +31,23 @@ from app.schemas.auth import (
     OAuthGoogleRequest,
     OAuthMicrosoftRequest,
     PublicInstitutionOut,
+    ResendVerificationRequest,
     ResetPasswordRequest,
     UserLogin,
     UserProfileData,
     UserProfileUpdate,
     UserRegister,
+    VerifyEmailRequest,
 )
 from app.schemas.common import DataResponse
 from app.services.audit import record_audit_log
 from app.services.captcha_service import verify_captcha_token
+from app.services.email_verification import (
+    generate_verification_token,
+    hash_verification_token,
+    send_verification_link,
+    verification_delivery_available,
+)
 from app.services.oauth_service import (
     verify_google_id_token,
     verify_microsoft_token,
@@ -153,32 +162,66 @@ async def register(
         timezone=body.timezone,
         weekly_work_hour_limit=body.weekly_work_hour_limit,
         minimum_transition_minutes=body.minimum_transition_minutes if body.minimum_transition_minutes is not None else 15,
+        email_verified=False,
     )
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
 
-    token = create_access_token(user_id=new_user.id, email=new_user.email, session_version=new_user.session_version)
+    verification_sent = False
+    msg = "Account created. Please verify your email address before signing in."
+    if verification_delivery_available():
+        raw_token, token_hash, expires_at = generate_verification_token()
+        try:
+            send_verification_link(new_user.email, raw_token)
+        except Exception:
+            logging.getLogger(__name__).exception("Email verification delivery failed on signup")
+            msg = "Account created, but we could not send the verification email right now. Please try resending verification."
+        else:
+            new_user.email_verification_token_hash = token_hash
+            new_user.email_verification_expires_at = expires_at
+            new_user.email_verification_sent_at = datetime.now(dt_timezone.utc)
+            db.commit()
+            db.refresh(new_user)
+            verification_sent = True
+            msg = "Account created. Check your email for a verification link before signing in."
+    else:
+        msg = "Account created. Email verification is required before signing in, and email delivery is not configured on this server."
+
     record_audit_log(
         db=db,
         user_id=new_user.id,
         action="USER_REGISTERED",
         entity_type="user",
         entity_id=new_user.id,
-        description="New student account registered",
+        description="New unverified account registered",
         request=request,
     )
+    if verification_sent:
+        record_audit_log(
+            db=db,
+            user_id=new_user.id,
+            action="EMAIL_VERIFICATION_SENT",
+            entity_type="user",
+            entity_id=new_user.id,
+            description="Initial email ownership verification link sent",
+            request=request,
+        )
 
     return DataResponse(
         data=AuthResponseData(
             user_id=new_user.id,
             email=new_user.email,
-            token=token,
+            token=None,
             timezone=new_user.timezone,
             display_name=new_user.display_name or new_user.name,
             avatar_url=new_user.avatar_url,
             institution_id=None,
             institution_role=None,
+            email_verified=False,
+            verification_required=True,
+            verification_email_sent=verification_sent,
+            message=msg,
         )
     )
 
@@ -380,6 +423,24 @@ async def login(
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
+    if not getattr(user, "email_verified", True):
+        record_audit_log(
+            db=db,
+            user_id=user.id,
+            action="LOGIN_BLOCKED_UNVERIFIED",
+            entity_type="user",
+            entity_id=user.id,
+            description="Login blocked because email ownership is not verified",
+            request=request,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "email_not_verified",
+                "message": "Please verify your email address before signing in.",
+            },
+        )
+
     token = create_access_token(user_id=user.id, email=user.email, session_version=user.session_version)
     record_audit_log(
         db=db,
@@ -401,6 +462,163 @@ async def login(
             avatar_url=user.avatar_url,
             institution_id=verified_membership.institution_id if verified_membership else None,
             institution_role=verified_membership.role if verified_membership else None,
+        )
+    )
+
+
+@router.post("/verify-email", response_model=DataResponse[MessageData])
+async def verify_email(
+    body: VerifyEmailRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    _rl: None = Depends(rate_limit(10, 60, "verify_email")),
+):
+    """
+    Validate and atomically consume a single-use email verification token.
+    """
+    clean_token = (body.token or "").strip()
+    if len(clean_token) < 16:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "invalid_token", "message": "Invalid or already used verification link."},
+        )
+
+    token_hash = hash_verification_token(clean_token)
+    candidate = (
+        db.query(User)
+        .filter(
+            User.email_verification_token_hash == token_hash,
+            User.deleted_at.is_(None),
+        )
+        .first()
+    )
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "invalid_token", "message": "Invalid or already used verification link."},
+        )
+
+    now = datetime.now(dt_timezone.utc)
+    expires_at = candidate.email_verification_expires_at
+    if expires_at is not None and expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=dt_timezone.utc)
+    if expires_at is None or expires_at <= now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "verification_token_expired",
+                "message": "This verification link has expired. Request a new verification email.",
+            },
+        )
+
+    changed = db.execute(
+        update(User)
+        .where(
+            User.id == candidate.id,
+            User.email_verification_token_hash == token_hash,
+            User.deleted_at.is_(None),
+            User.email_verification_expires_at.is_not(None),
+        )
+        .values(
+            email_verified=True,
+            email_verified_at=now,
+            email_verification_token_hash=None,
+            email_verification_expires_at=None,
+        )
+    )
+    if changed.rowcount != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "invalid_token", "message": "Invalid or already used verification link."},
+        )
+    db.commit()
+
+    record_audit_log(
+        db=db,
+        user_id=candidate.id,
+        action="EMAIL_VERIFIED",
+        entity_type="user",
+        entity_id=candidate.id,
+        description="User email ownership verified via single-use link",
+        request=request,
+    )
+
+    return DataResponse(
+        data=MessageData(message="Email verified successfully. You can now sign in.")
+    )
+
+
+@router.post("/resend-verification", response_model=DataResponse[MessageData])
+async def resend_verification(
+    body: ResendVerificationRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    _rl: None = Depends(rate_limit(3, 60, "resend_verification")),
+):
+    """
+    Resend a single-use email verification link without leaking whether an email exists.
+    Fails explicitly if email delivery is unavailable or fails.
+    """
+    if body.captcha_token or settings.CAPTCHA_ENFORCE:
+        await verify_captcha_token(body.captcha_token, request.client.host if request.client else None)
+
+    if not verification_delivery_available():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "service_not_configured",
+                "message": "Email verification delivery is not configured on this server.",
+            },
+        )
+
+    normalized_email = body.email.strip().lower()
+    user = (
+        db.query(User)
+        .filter(
+            func.lower(User.email) == normalized_email,
+            User.deleted_at.is_(None),
+        )
+        .first()
+    )
+
+    if user and not getattr(user, "email_verified", True):
+        now = datetime.now(dt_timezone.utc)
+        last_sent = user.email_verification_sent_at
+        if last_sent is not None and last_sent.tzinfo is None:
+            last_sent = last_sent.replace(tzinfo=dt_timezone.utc)
+
+        if last_sent is None or (now - last_sent).total_seconds() >= 60:
+            raw_token, token_hash, expires_at = generate_verification_token()
+            try:
+                send_verification_link(user.email, raw_token)
+            except Exception:
+                logging.getLogger(__name__).exception("Email verification delivery failed on resend")
+                db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail={
+                        "code": "email_delivery_failed",
+                        "message": "Unable to send verification email right now. Please try again later.",
+                    },
+                )
+            user.email_verification_token_hash = token_hash
+            user.email_verification_expires_at = expires_at
+            user.email_verification_sent_at = now
+            db.commit()
+            record_audit_log(
+                db=db,
+                user_id=user.id,
+                action="EMAIL_VERIFICATION_SENT",
+                entity_type="user",
+                entity_id=user.id,
+                description="Email verification link re-sent",
+                request=request,
+            )
+
+    return DataResponse(
+        data=MessageData(
+            message="If an unverified account exists for this email address, a verification email has been sent."
         )
     )
 
@@ -1028,6 +1246,9 @@ async def oauth_google(
             user.avatar_url = avatar_url
         if display_name and not user.display_name:
             user.display_name = display_name
+        if not getattr(user, "email_verified", False):
+            user.email_verified = True
+            user.email_verified_at = datetime.now(dt_timezone.utc)
         db.commit()
         db.refresh(user)
     else:
@@ -1054,6 +1275,8 @@ async def oauth_google(
             email=email,
             google_id=google_id,
             oauth_provider="google",
+            email_verified=True,
+            email_verified_at=datetime.now(dt_timezone.utc),
             avatar_url=avatar_url,
             password_hash=None,
             timezone="Europe/London",
@@ -1118,6 +1341,9 @@ async def oauth_microsoft(
             )
         if display_name and not user.display_name:
             user.display_name = display_name
+        if not getattr(user, "email_verified", False):
+            user.email_verified = True
+            user.email_verified_at = datetime.now(dt_timezone.utc)
         db.commit()
         db.refresh(user)
     else:
@@ -1144,6 +1370,8 @@ async def oauth_microsoft(
             email=email,
             microsoft_id=microsoft_id,
             oauth_provider="microsoft",
+            email_verified=True,
+            email_verified_at=datetime.now(dt_timezone.utc),
             avatar_url=avatar_url,
             password_hash=None,
             timezone="Europe/London",

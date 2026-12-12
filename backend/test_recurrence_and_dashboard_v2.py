@@ -33,17 +33,14 @@ client = TestClient(app)
 def register_user(email_prefix="rec_user", weekly_limit=20.0):
     uid = str(uuid.uuid4())[:8]
     email = f"{email_prefix}_{uid}@example.com"
-    resp = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "Password123!",
-            "weekly_work_hour_limit": weekly_limit,
-            "name": f"Tester {uid}",
-        },
-    )
-    assert resp.status_code == 200, f"Registration failed: {resp.text}"
-    token = resp.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(
+        client,
+        email=email,
+        password="Password123!",
+        weekly_work_hour_limit=weekly_limit,
+        name=f"Tester {uid}",
+    )["token"]
     return token, email
 
 

@@ -9,7 +9,7 @@ import { api, NotificationLogItem } from '@/lib/api';
 import { openSyncShiftAssistant } from '@/components/assistant/SyncShiftAssistant';
 
 import OfflineBanner from '@/components/ui/OfflineBanner';
-import { isUniversityRole } from '@/components/RoleGuard';
+import { isUniversityRole, getPortalRedirect } from '@/components/RoleGuard';
 import { HomeIcon, CalendarDaysIcon, AcademicCapIcon, BookOpenIcon, ChartBarIcon, BuildingLibraryIcon, Cog6ToothIcon, FolderOpenIcon, SunIcon, MoonIcon, BellIcon, ExclamationTriangleIcon, ArrowPathIcon, EnvelopeIcon, ArrowRightOnRectangleIcon, BoltIcon, SparklesIcon } from '@heroicons/react/24/outline';
 
 interface NavbarProps {
@@ -35,9 +35,9 @@ export default function Navbar({ onImportClick }: NavbarProps) {
   const primaryNavLinks = [
     {
       name: 'Home',
-      href: '/student/dashboard',
+      href: getPortalRedirect(user?.institution_role),
       icon: <HomeIcon className="h-4 w-4" aria-hidden="true" />,
-      isActive: pathname === '/dashboard' || pathname === '/student/dashboard',
+      isActive: pathname === '/dashboard' || pathname === '/student/dashboard' || pathname === '/university/dashboard',
     },
     {
       name: 'My Schedule',

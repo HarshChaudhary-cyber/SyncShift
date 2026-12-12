@@ -77,12 +77,10 @@ def test_unconfigured_production_email_is_not_reported_as_delivered(monkeypatch,
 
 
 def test_zero_schedule_preferences_survive_profile_and_assistant_reads():
+    from academic_test_support import register_verified_user
     client = TestClient(app)
-    response = client.post("/api/v1/auth/register", json={
-        "email": f"zero-{uuid.uuid4().hex}@example.com", "password": "Password123!",
-    })
-    assert response.status_code == 200
-    headers = {"Authorization": "Bearer " + response.json()["data"]["token"]}
+    data = register_verified_user(client, email=f"zero-{uuid.uuid4().hex}@example.com", password="Password123!")
+    headers = {"Authorization": "Bearer " + data["token"]}
     changed = client.patch("/api/v1/auth/me", headers=headers, json={
         "weekly_work_hour_limit": 0, "minimum_transition_minutes": 0,
     })

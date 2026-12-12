@@ -35,16 +35,8 @@ def test_task_crud_and_planning():
     # Register a fresh user
     uid = str(uuid.uuid4())[:8]
     email = f"planner_user_{uid}@example.com"
-    reg_resp = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "Password123!",
-            "name": "Planner Student",
-        },
-    )
-    assert reg_resp.status_code == 200, f"Registration failed: {reg_resp.text}"
-    token = reg_resp.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=email, password="Password123!", name="Planner Student")["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # Setup existing schedule for this student:

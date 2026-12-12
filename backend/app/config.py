@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     SMTP_PASS: str | None = os.getenv("SMTP_PASS", None)
     SMTP_FROM: str = os.getenv("SMTP_FROM", "notifications@syncshift.app")
     PASSWORD_RESET_PUBLIC_URL: str | None = os.getenv("PASSWORD_RESET_PUBLIC_URL", None)
+    EMAIL_VERIFICATION_PUBLIC_URL: str | None = os.getenv(
+        "EMAIL_VERIFICATION_PUBLIC_URL",
+        os.getenv("PASSWORD_RESET_PUBLIC_URL", None),
+    )
+    EMAIL_VERIFICATION_TOKEN_HOURS: int = int(os.getenv("EMAIL_VERIFICATION_TOKEN_HOURS", "24"))
 
     # CORS
     BACKEND_CORS_ORIGINS: list[str] = [

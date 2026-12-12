@@ -28,12 +28,8 @@ def auth_headers(client):
     """Register a temp user and return auth headers."""
     import uuid
     email = f"filetest_{uuid.uuid4().hex[:6]}@test.com"
-    r = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": "Test1234!", "timezone": "UTC", "weekly_work_hour_limit": 20},
-    )
-    assert r.status_code == 200, r.text
-    token = r.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=email, password="Test1234!", timezone="UTC", weekly_work_hour_limit=20)["token"]
     return {"Authorization": f"Bearer {token}"}
 
 

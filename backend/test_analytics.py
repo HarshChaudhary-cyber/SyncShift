@@ -32,17 +32,9 @@ def test_analytics_known_dataset():
     # Register user with weekly limit = 20h, currency = EUR
     uid = str(uuid.uuid4())[:8]
     email = f"analytics_user_{uid}@example.com"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "Password123!",
-            "name": "Analytics Student",
-            "weekly_work_hour_limit": 20.0,
-        },
-    )
-    assert reg.status_code == 200
-    token = reg.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    data = register_verified_user(client, email=email, password="Password123!", name="Analytics Student", weekly_work_hour_limit=20.0)
+    token = data["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # Update profile currency to EUR

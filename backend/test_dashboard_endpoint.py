@@ -28,17 +28,8 @@ def test_dashboard_empty_user():
     print("\n--- 2. Testing Dashboard for Newly Registered User ---")
     uid = str(uuid.uuid4())[:8]
     email = f"dash_{uid}@example.com"
-    reg_resp = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "Password123!",
-            "weekly_work_hour_limit": 20.0,
-            "name": "Dashboard Tester",
-        },
-    )
-    assert reg_resp.status_code == 200, f"Register failed: {reg_resp.text}"
-    token = reg_resp.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=email, password="Password123!", weekly_work_hour_limit=20.0, name="Dashboard Tester")["token"]
 
     resp = client.get("/api/v1/dashboard", headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 200, f"Dashboard failed: {resp.text}"
@@ -80,17 +71,8 @@ def test_dashboard_with_schedule_and_alerts():
     print("\n--- 3. Testing Dashboard With Blocks, Conflict, and Alerts ---")
     uid = str(uuid.uuid4())[:8]
     email = f"dash_alerts_{uid}@example.com"
-    reg_resp = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "Password123!",
-            "weekly_work_hour_limit": 20.0,
-            "name": "Dashboard Alerts Tester",
-        },
-    )
-    assert reg_resp.status_code == 200, f"Register failed: {reg_resp.text}"
-    token = reg_resp.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=email, password="Password123!", weekly_work_hour_limit=20.0, name="Dashboard Alerts Tester")["token"]
 
     from datetime import date, timedelta
     today_d = date.today()

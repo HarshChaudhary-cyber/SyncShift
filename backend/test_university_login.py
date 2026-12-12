@@ -65,6 +65,7 @@ def auth_test_data(db_session: Session):
         email=email_student_a,
         display_name="Alice Student",
         password_hash=hash_password("ApexSecurePass123!"),
+        email_verified=True,
     )
     db_session.add(student_a)
     db_session.commit()
@@ -90,6 +91,7 @@ def auth_test_data(db_session: Session):
         email=email_student_b,
         display_name="Bob Student",
         password_hash=hash_password("BeaconPass456!"),
+        email_verified=True,
     )
     db_session.add(student_b)
     db_session.commit()
@@ -115,6 +117,7 @@ def auth_test_data(db_session: Session):
         email=email_prof_a,
         display_name="Dr. Smith",
         password_hash=hash_password("ProfApexPass789!"),
+        email_verified=True,
     )
     db_session.add(prof_a)
     db_session.commit()
@@ -134,6 +137,7 @@ def auth_test_data(db_session: Session):
         email=email_admin_a,
         display_name="Apex Admin",
         password_hash=hash_password("AdminApexPass000!"),
+        email_verified=True,
     )
     db_session.add(admin_a)
     db_session.commit()
@@ -153,12 +157,14 @@ def auth_test_data(db_session: Session):
         email=email_disabled,
         display_name="Disabled Student",
         password_hash=hash_password("DisabledPass123!"),
+        email_verified=True,
     )
     email_deleted = f"deleted_{u}@apex.edu"
     deleted_student = User(
         email=email_deleted,
         display_name="Deleted Student",
         password_hash=hash_password("DeletedPass123!"),
+        email_verified=True,
         deleted_at=datetime.now(timezone.utc),
     )
     db_session.add_all([disabled_student, deleted_student])
@@ -181,6 +187,7 @@ def auth_test_data(db_session: Session):
         password_hash=None,
         oauth_provider="google",
         google_id=f"google-sub-{u}",
+        email_verified=True,
     )
     db_session.add(oauth_user)
     db_session.commit()

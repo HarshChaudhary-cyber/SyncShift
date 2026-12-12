@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useUniversity } from '../layout';
+import RoleGuard from '@/components/RoleGuard';
 import AcademicResourcesNav from '@/components/university/AcademicResourcesNav';
 import CustomSelect from '@/components/ui/CustomSelect';
 import {
@@ -212,6 +213,10 @@ export default function RoomsPage() {
     const found = ROOM_TYPES.find((t) => t.value === type);
     return found ? found.label : type.replace('_', ' ');
   };
+
+  if (!isAdmin) {
+    return <RoleGuard allowedPortal="admin">{null}</RoleGuard>;
+  }
 
   return (
     <div className="space-y-6">

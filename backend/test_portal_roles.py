@@ -266,3 +266,25 @@ def test_student_private_data_isolation():
     # 3. Admin attempting direct IDOR on student block
     idor_resp = client.get(f"/api/v1/blocks/{shift_id}", headers={"Authorization": f"Bearer {admin_token}"})
     assert idor_resp.status_code in (403, 404)
+
+
+def test_non_student_cannot_access_student_academic_profile():
+    """Professors and admins must not access or auto-create student academic profiles via /students/me."""
+    inst = _create_institution("Role Separation University")
+    prof = _create_user("prof_me_block")
+    admin = _create_user("admin_me_block")
+
+    _add_membership(prof.id, inst.id, "professor")
+    _add_membership(admin.id, inst.id, "admin")
+
+    prof_token = create_access_token(prof.id, prof.email)
+    admin_token = create_access_token(admin.id, admin.email)
+
+    for token in (prof_token, admin_token):
+        res_me = client.get("/api/v1/students/me", headers={"Authorization": f"Bearer {token}"})
+        assert res_me.status_code == 403
+        assert res_me.json()["error"]["code"] == "forbidden"
+
+        res_enroll = client.get("/api/v1/students/me/enrollments", headers={"Authorization": f"Bearer {token}"})
+        assert res_enroll.status_code == 403
+        assert res_enroll.json()["error"]["code"] == "forbidden"

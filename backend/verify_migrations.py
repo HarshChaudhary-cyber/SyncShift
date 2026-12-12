@@ -65,15 +65,37 @@ from app.database import engine
 from sqlalchemy import text
 import json, os
 with engine.connect() as connection:
-    assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0024"
+    assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0025"
     with open(os.environ['MIGRATION_COUNTS_PATH']) as f: counts = json.load(f)
     for table, count in counts.items():
         assert connection.execute(text('SELECT COUNT(*) FROM '+table)).scalar() == count
     assert connection.execute(text('SELECT COUNT(*) FROM class_workspaces')).scalar() == counts['academic_sections']
+    legacy_verified = connection.execute(text("SELECT email_verified FROM users WHERE email = 'legacy@example.test'")).scalar()
+    assert bool(legacy_verified) is True
+
+from app.routers import auth as auth_router
+delivered_tokens = []
+auth_router.verification_delivery_available = lambda: True
+auth_router.send_verification_link = lambda address, raw_token: delivered_tokens.append((address, raw_token))
+
 client = TestClient(app)
 response = client.post("/api/v1/auth/register", json={"email": "migration@example.com", "password": "Password123!"})
 assert response.status_code == 200, response.text
-headers = {"Authorization": "Bearer " + response.json()["data"]["token"]}
+reg_data = response.json()["data"]
+assert reg_data["email_verified"] is False
+assert reg_data["verification_required"] is True
+assert reg_data["token"] is None
+assert len(delivered_tokens) == 1
+
+blocked_login = client.post("/api/v1/auth/login", json={"email": "migration@example.com", "password": "Password123!"})
+assert blocked_login.status_code == 403, blocked_login.text
+
+verify_res = client.post("/api/v1/auth/verify-email", json={"token": delivered_tokens[0][1]})
+assert verify_res.status_code == 200, verify_res.text
+
+login_res = client.post("/api/v1/auth/login", json={"email": "migration@example.com", "password": "Password123!"})
+assert login_res.status_code == 200, login_res.text
+headers = {"Authorization": "Bearer " + login_res.json()["data"]["token"]}
 response = client.post("/api/v1/blocks", headers=headers, json={"type": "class", "title": "Migration smoke", "day_of_week": 1, "start_time": "09:00", "end_time": "10:00"})
 assert response.status_code == 201, response.text
 me_res = client.get("/api/v1/auth/me", headers=headers)

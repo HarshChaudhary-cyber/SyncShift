@@ -26,17 +26,14 @@ def test_auth_endpoints():
     if login_resp.status_code == 200:
         token = login_resp.json()["data"]["token"]
     else:
-        resp = client.post(
-            "/api/v1/auth/register",
-            json={
-                "email": test_email,
-                "password": test_password,
-                "timezone": "Europe/London",
-                "weekly_work_hour_limit": 20.0,
-            },
+        from academic_test_support import register_verified_user
+        data = register_verified_user(
+            client,
+            email=test_email,
+            password=test_password,
+            timezone="Europe/London",
+            weekly_work_hour_limit=20.0,
         )
-        assert resp.status_code == 200, resp.text
-        data = resp.json()["data"]
         assert data["email"] == test_email
         assert "token" in data
         token = data["token"]
