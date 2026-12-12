@@ -39,7 +39,7 @@ app = FastAPI(
 )
 
 
-EXPECTED_ALEMBIC_HEAD = "0024"
+EXPECTED_ALEMBIC_HEAD = "0025"
 
 
 def check_db_migrated() -> None:

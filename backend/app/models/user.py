@@ -1,6 +1,8 @@
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Column,
+    true,
     DateTime,
     Integer,
     Numeric,
@@ -31,6 +33,11 @@ class User(Base):
     # Cleared after consumption to prevent replay attacks.
     password_reset_jti = Column(String(128), nullable=True, default=None)
     session_version = Column(Integer, nullable=False, default=0, server_default="0")
+    email_verified = Column(Boolean, nullable=False, default=False, server_default=true())
+    email_verified_at = Column(DateTime(timezone=True), nullable=True, default=None)
+    email_verification_token_hash = Column(String(128), nullable=True, default=None, index=True)
+    email_verification_expires_at = Column(DateTime(timezone=True), nullable=True, default=None)
+    email_verification_sent_at = Column(DateTime(timezone=True), nullable=True, default=None)
 
     # OAuth columns
     google_id = Column(String(255), unique=True, index=True, nullable=True)

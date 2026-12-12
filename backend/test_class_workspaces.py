@@ -16,10 +16,9 @@ def university_scope():
         inst=Institution(name='Class tests',code=uuid.uuid4().hex[:12]);db.add(inst);db.commit();institution_id=inst.id
 
 def account():
+    from academic_test_support import register_verified_user
     email = f"class-{uuid.uuid4().hex}@example.com"
-    response = client.post('/api/v1/auth/register', json={'email':email,'password':'Password123!'})
-    assert response.status_code == 200, response.text
-    data = response.json()['data']
+    data = register_verified_user(client, email=email, password='Password123!')
     from app.models import InstitutionMembership
     with SessionLocal() as db:
         db.add(InstitutionMembership(institution_id=institution_id,user_id=data['user_id'],role='student',status='active'));db.commit()

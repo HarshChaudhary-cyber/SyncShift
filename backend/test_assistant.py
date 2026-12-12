@@ -26,19 +26,17 @@ def setup_assistant_user(prefix="asst_user"):
     reset_rate_limits()
     uid = str(uuid.uuid4())[:8]
     email = f"{prefix}_{uid}@example.com"
-    resp = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "Password123!",
-            "weekly_work_hour_limit": 20.0,
-            "name": f"Assistant Tester {uid}",
-            "minimum_transition_minutes": 15,
-        },
+    from academic_test_support import register_verified_user
+    data = register_verified_user(
+        client,
+        email=email,
+        password="Password123!",
+        weekly_work_hour_limit=20.0,
+        name=f"Assistant Tester {uid}",
+        minimum_transition_minutes=15,
     )
-    assert resp.status_code == 200, resp.text
-    token = resp.json()["data"]["token"]
-    user_id = resp.json()["data"]["user_id"]
+    token = data["token"]
+    user_id = data["user_id"]
     headers = {"Authorization": f"Bearer {token}"}
     return headers, user_id
 

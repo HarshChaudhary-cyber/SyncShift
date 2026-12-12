@@ -4,11 +4,17 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { EyeIcon, EyeSlashIcon, ExclamationTriangleIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import {
+  EyeIcon,
+  EyeSlashIcon,
+  ExclamationTriangleIcon,
+  CheckCircleIcon,
+  EnvelopeIcon,
+} from '@heroicons/react/24/outline';
 import { useAuthContext } from '@/context/AuthContext';
 import { api, ApiError, PublicInstitution } from '@/lib/api';
 import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
-import { safeReturnUrl } from '@/lib/session-policy.mjs';
+import { safeReturnUrl, getPortalRedirect } from '@/lib/session-policy.mjs';
 import AuthFrame from '@/components/auth/AuthFrame';
 import Modal from '@/components/unified/Modal';
 
@@ -23,6 +29,8 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verificationRequired, setVerificationRequired] = useState(false);
+  const [resendState, setResendState] = useState<{ status: 'idle' | 'sending' | 'sent' | 'error'; message?: string }>({ status: 'idle' });
   const [captchaToken, setCaptchaToken] = useState<string>('');
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
 
@@ -73,7 +81,8 @@ export default function LoginPage() {
   // Redirect only after verified authentication
   useEffect(() => {
     if (status === 'authenticated' && user) {
-      router.replace(safeReturnUrl(new URLSearchParams(window.location.search).get('returnTo')));
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      router.replace(safeReturnUrl(returnTo, getPortalRedirect(user.institution_role)));
     }
   }, [status, user, router]);
 
@@ -82,6 +91,8 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setVerificationRequired(false);
+    setResendState({ status: 'idle' });
 
     const cleanId = identifier.trim();
     if (!cleanId) {
@@ -100,12 +111,16 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await login(cleanId, password, captchaToken, isEnrollmentLogin ? selectedInstitutionId : undefined);
-      router.replace(safeReturnUrl(new URLSearchParams(window.location.search).get('returnTo')));
+      const profile = await login(cleanId, password, captchaToken, isEnrollmentLogin ? selectedInstitutionId : undefined);
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      router.replace(safeReturnUrl(returnTo, getPortalRedirect(profile?.institution_role)));
     } catch (err: unknown) {
       setCaptchaAttempt(value => value + 1);
       if (err instanceof ApiError) {
-        if (err.code === 'institution_selection_required') {
+        if (err.code === 'email_not_verified') {
+          setVerificationRequired(true);
+          setError(err.message || 'Please verify your email address before signing in.');
+        } else if (err.code === 'institution_selection_required') {
           setError(err.message || 'Please select your university.');
         } else if (err.status === 401) {
           setError('The email or enrollment number and password did not match. Check your university selection or use password recovery.');
@@ -119,6 +134,22 @@ export default function LoginPage() {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    const emailTarget = identifier.trim();
+    if (!emailTarget.includes('@')) {
+      router.push('/verify-email');
+      return;
+    }
+    setResendState({ status: 'sending' });
+    try {
+      const res = await api.resendVerification(emailTarget, captchaToken || undefined);
+      setResendState({ status: 'sent', message: res.message || 'If your account is unverified, a verification email has been sent.' });
+    } catch (err: unknown) {
+      const msg = err instanceof ApiError ? err.message : 'Unable to send verification email right now.';
+      setResendState({ status: 'error', message: msg });
     }
   };
 
@@ -205,163 +236,185 @@ export default function LoginPage() {
 
   return (
     <AuthFrame>
-        {/* Card */}
-        <motion.div
-          initial={false}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: 'easeOut' }}
-          className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl shadow-2xl overflow-hidden"
-        >
-          {/* Header */}
-          <div className="px-5 sm:px-6 pt-5 sm:pt-6 pb-2 text-center">
-            <h1 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight">University Sign In</h1>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Sign in to your university workspace, timetable and academic schedules
-            </p>
+      <motion.div
+        initial={false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: 'easeOut' }}
+        className="auth-card"
+      >
+        <div className="px-6 pt-6 pb-2">
+          <h1 className="text-2xl font-semibold text-[var(--text-primary)] tracking-tight">Sign in to SyncShift</h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-1.5">
+            Access your university classes, teaching schedule, and personal planner.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="identifier" className="block text-xs font-semibold text-[var(--text-secondary)]">
+              University email or enrollment number
+            </label>
+            <input
+              id="identifier"
+              type="text"
+              autoComplete="username"
+              required
+              value={identifier}
+              onChange={(e) => {
+                setIdentifier(e.target.value);
+                if (error) {
+                  setError(null);
+                  setVerificationRequired(false);
+                }
+              }}
+              placeholder="name@university.edu or enrollment number"
+              className="w-full px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)]/35 focus:border-[var(--brand-accent)] transition"
+            />
           </div>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-3.5 sm:space-y-4">
-            {/* Identifier input */}
+          {isEnrollmentLogin && (
             <div className="space-y-1.5">
-              <label htmlFor="identifier" className="block text-xs font-medium text-[var(--text-secondary)]">
-                University email or enrollment/roll number
+              <label htmlFor="institution" className="block text-xs font-semibold text-[var(--text-secondary)]">
+                University / Institution
               </label>
-              <input
-                id="identifier"
-                type="text"
-                autoComplete="username"
-                required
-                value={identifier}
-                onChange={(e) => {
-                  setIdentifier(e.target.value);
-                  if (error) setError(null);
+              <select
+                id="institution"
+                value={selectedInstitutionId ?? ''}
+                onChange={(e) => setSelectedInstitutionId(e.target.value ? Number(e.target.value) : undefined)}
+                className="w-full px-3 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)]/35 focus:border-[var(--brand-accent)] transition"
+              >
+                <option value="">Choose university</option>
+                {institutions.map((inst) => (
+                  <option key={inst.id} value={inst.id}>
+                    {inst.name} ({inst.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="password" className="block text-xs font-semibold text-[var(--text-secondary)]">
+                Password
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setRecoveryEmail(identifier.includes('@') ? identifier.trim() : '');
+                  setRecoveryError(null);
+                  setRecoverySuccess(null);
+                  setRecoveryStep('request');
+                  setRecoveryOpen(true);
                 }}
-                placeholder="student@university.edu or enrollment number"
-                className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-500 transition"
+                className="text-xs font-medium text-[var(--brand-accent)] hover:underline cursor-pointer"
+              >
+                Forgot password?
+              </button>
+            </div>
+            <div className="relative w-full">
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) {
+                    setError(null);
+                    setVerificationRequired(false);
+                  }
+                }}
+                placeholder="Enter your password"
+                className="w-full pl-3.5 pr-11 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)]/35 focus:border-[var(--brand-accent)] transition"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-2 rounded-md transition cursor-pointer"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? (
+                  <EyeSlashIcon className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <EyeIcon className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
             </div>
+          </div>
 
-            {/* University selector shown if enrollment/roll number is detected */}
-            {isEnrollmentLogin && (
-              <div className="space-y-1.5 pt-0.5">
-                <label htmlFor="institution" className="block text-xs font-medium text-[var(--text-secondary)]">
-                  University / Institution
-                </label>
-                <select
-                  id="institution"
-                  value={selectedInstitutionId ?? ''}
-                  onChange={(e) => setSelectedInstitutionId(e.target.value ? Number(e.target.value) : undefined)}
-                  className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-3 py-2 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-500 transition"
-                >
-                  <option value="">Choose university</option>
-                  {institutions.map((inst) => (
-                    <option key={inst.id} value={inst.id}>
-                      {inst.name} ({inst.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* Password input with Heroicons visibility control */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label htmlFor="password" className="block text-xs font-medium text-[var(--text-secondary)]">
-                  Password
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRecoveryEmail(identifier.includes('@') ? identifier.trim() : '');
-                    setRecoveryError(null);
-                    setRecoverySuccess(null);
-                    setRecoveryStep('request');
-                    setRecoveryOpen(true);
-                  }}
-                  className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                >
-                  Forgot or set password?
-                </button>
-              </div>
-              <div className="relative w-full">
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (error) setError(null);
-                  }}
-                  placeholder="••••••••"
-                  className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-3.5 pr-10 py-2.5 text-base sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-500 transition"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1 transition cursor-pointer"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? (
-                    <EyeSlashIcon className="w-5 h-5" aria-hidden="true" />
-                  ) : (
-                    <EyeIcon className="w-5 h-5" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Error message */}
-            <AnimatePresence>
-              {error && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  role="alert"
-                  className="flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700/60 rounded-lg px-3.5 py-2.5 break-words"
-                >
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                role="alert"
+                className="space-y-2 text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700/60 rounded-lg px-3.5 py-2.5 break-words"
+              >
+                <div className="flex items-start gap-2">
                   <ExclamationTriangleIcon className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" aria-hidden="true" />
                   <span>{error}</span>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                </div>
+                {verificationRequired && (
+                  <div className="pl-6 flex flex-wrap items-center gap-3 pt-1">
+                    {identifier.includes('@') && (
+                      <button
+                        type="button"
+                        onClick={handleResendVerification}
+                        disabled={resendState.status === 'sending'}
+                        className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer disabled:opacity-60"
+                      >
+                        <EnvelopeIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                        {resendState.status === 'sending' ? 'Sending...' : 'Resend verification email'}
+                      </button>
+                    )}
+                    <Link
+                      href={`/verify-email${identifier.includes('@') ? `?email=${encodeURIComponent(identifier.trim())}` : ''}`}
+                      className="font-semibold text-[var(--brand-accent)] hover:underline"
+                    >
+                      Open verification page
+                    </Link>
+                  </div>
+                )}
+                {resendState.message && (
+                  <p className="pl-6 text-[var(--text-secondary)]">{resendState.message}</p>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-            {/* Bot Protection / Turnstile */}
-            <TurnstileWidget onVerify={setCaptchaToken} resetKey={captchaAttempt} />
+          <TurnstileWidget onVerify={setCaptchaToken} resetKey={captchaAttempt} />
 
-            {/* Submit button */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed rounded-lg text-sm font-semibold text-white transition-colors shadow-md shadow-indigo-950/40 cursor-pointer min-h-[42px]"
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] disabled:opacity-60 disabled:cursor-not-allowed rounded-lg text-sm font-semibold text-white transition-colors cursor-pointer min-h-[44px]"
+          >
+            {loading ? (
+              <>
+                <Spinner size={16} />
+                <span>Signing in…</span>
+              </>
+            ) : (
+              <span>Sign in</span>
+            )}
+          </button>
+        </form>
+
+        <div className="px-6 py-4 text-center border-t border-[var(--border-color)] bg-[var(--bg-secondary)]/50">
+          <p className="text-xs text-[var(--text-secondary)]">
+            Don&apos;t have an account?{' '}
+            <Link
+              href="/signup"
+              className="text-[var(--brand-accent)] hover:underline font-semibold cursor-pointer"
             >
-              {loading ? (
-                <>
-                  <Spinner size={16} />
-                  <span>Signing in…</span>
-                </>
-              ) : (
-                <span>Sign in</span>
-              )}
-            </button>
-          </form>
-
-          {/* Footer note */}
-          <div className="px-5 sm:px-6 pb-4 sm:pb-5 text-center border-t border-[var(--border-color)] pt-3 sm:pt-4">
-            <p className="text-xs text-[var(--text-secondary)]">
-              Don&apos;t have an account?{' '}
-              <Link
-                href="/signup"
-                className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium cursor-pointer transition-colors"
-              >
-                Sign up
-              </Link>
-            </p>
-          </div>
-        </motion.div>
+              Create account
+            </Link>
+          </p>
+        </div>
+      </motion.div>
 
       {/* Password Setup & Recovery Modal */}
       {recoveryOpen && (
@@ -411,7 +464,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={recoveryLoading || !recoveryEmail.trim()}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50"
+                    className="px-4 py-2 bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white rounded-lg text-xs font-semibold disabled:opacity-50"
                   >
                     {recoveryLoading ? 'Processing…' : 'Continue'}
                   </button>
@@ -464,7 +517,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={recoveryLoading || !recoveryNewPassword || !recoveryToken.trim()}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50"
+                    className="px-4 py-2 bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white rounded-lg text-xs font-semibold disabled:opacity-50"
                   >
                     {recoveryLoading ? 'Saving…' : 'Save New Password'}
                   </button>

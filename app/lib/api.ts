@@ -661,12 +661,16 @@ export interface IcsConfirmResponse {
 export interface AuthResponseData {
   user_id: number;
   email: string;
-  token: string;
+  token?: string | null;
   timezone?: string | null;
   display_name?: string | null;
   avatar_url?: string | null;
   institution_id?: number | null;
   institution_role?: string | null;
+  email_verified?: boolean;
+  verification_required?: boolean;
+  verification_email_sent?: boolean;
+  message?: string | null;
 }
 
 export interface NotificationPrefs {
@@ -831,6 +835,16 @@ export const api = {
     }),
   register: (email: string, password: string, timezone = 'Europe/London', weekly_work_hour_limit = 20.0, captcha_token?: string) =>
     request<AuthResponseData>('/auth/register', { method: 'POST', body: JSON.stringify({ email, password, timezone, weekly_work_hour_limit, captcha_token }) }),
+  verifyEmail: (token: string) =>
+    request<{ message: string; email_verified?: boolean }>('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token: token.trim() }),
+    }),
+  resendVerification: (email: string, captcha_token?: string) =>
+    request<{ message: string }>('/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim(), captcha_token }),
+    }),
   oauthGoogle: (id_token: string, captcha_token?: string) =>
     request<AuthResponseData>('/auth/oauth/google', { method: 'POST', body: JSON.stringify({ id_token, captcha_token }) }),
   oauthMicrosoft: (id_token: string, captcha_token?: string, nonce?: string) =>
@@ -2027,7 +2041,7 @@ export interface MyDebugData {
 export async function verifyPersistence(email: string, password: string): Promise<boolean> {
   // Ensure logged in
   const auth = await api.login(email, password);
-  setAuthToken(auth.token);
+  if (auth.token) setAuthToken(auth.token);
 
   // 1. Add a test block
   const testTitle = `Test Block Persistence ${Date.now()}`;
@@ -2044,7 +2058,7 @@ export async function verifyPersistence(email: string, password: string): Promis
 
   // 3. Sign back in
   const reAuth = await api.login(email, password);
-  setAuthToken(reAuth.token);
+  if (reAuth.token) setAuthToken(reAuth.token);
 
   // 4. Fetch /api/v1/blocks
   const blocks = await api.getBlocks();

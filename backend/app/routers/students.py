@@ -68,6 +68,11 @@ def _get_active_student_membership(user_id: int, db: Session) -> InstitutionMemb
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "not_institution_member", "message": "You must be an active member of an institution."},
         )
+    if membership.role != "student":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "forbidden", "message": "Student institutional membership is required."},
+        )
     return membership
 
 

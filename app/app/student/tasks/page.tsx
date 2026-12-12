@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { ClipboardDocumentListIcon, BookOpenIcon } from '@heroicons/react/24/outline';
 import { api, StudyTask } from '@/lib/api';
 import AddTaskModal from '@/components/planner/AddTaskModal';
 import { showErrorToast, showSuccessToast } from '@/lib/toast';
@@ -68,8 +69,10 @@ export default function StudentTasksPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-6 shadow-sm">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">📝</span>
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--brand-accent)] flex items-center justify-center">
+              <ClipboardDocumentListIcon className="w-5 h-5" aria-hidden="true" />
+            </div>
             <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">Study Tasks</h1>
           </div>
           <p className="text-xs text-[var(--text-secondary)] mt-1">
@@ -78,7 +81,7 @@ export default function StudentTasksPage() {
         </div>
         <button
           onClick={() => setAddModalOpen(true)}
-          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition cursor-pointer shadow-md shadow-indigo-950/20 self-start sm:self-auto"
+          className="px-4 py-2 bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white rounded-xl text-xs font-semibold transition cursor-pointer self-start sm:self-auto"
         >
           + Add Study Task
         </button>
@@ -131,14 +134,16 @@ export default function StudentTasksPage() {
           </div>
         ) : filteredTasks.length === 0 ? (
           <div className="py-12 text-center space-y-3">
-            <span className="text-4xl">📚</span>
+            <div className="w-12 h-12 rounded-2xl bg-[var(--bg-secondary)] text-[var(--text-muted)] flex items-center justify-center mx-auto">
+              <BookOpenIcon className="w-6 h-6" aria-hidden="true" />
+            </div>
             <p className="text-sm font-medium text-[var(--text-secondary)]">No tasks found</p>
             <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
               Create a study task with a deadline and duration to receive smart scheduling recommendations.
             </p>
             <button
               onClick={() => setAddModalOpen(true)}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
+              className="px-4 py-2 bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white rounded-lg text-xs font-semibold transition cursor-pointer"
             >
               Add First Task
             </button>

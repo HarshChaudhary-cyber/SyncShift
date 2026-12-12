@@ -48,17 +48,14 @@ def create_test_user(prefix: str) -> tuple[int, str]:
     """Helper to register a unique test user and return (user_id, token)."""
     email = f"{prefix}_{int(time.time() * 1000)}@univ-test.edu"
     password = "TestPassword123!"
-    resp = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": password,
-            "timezone": "America/New_York",
-            "weekly_work_hour_limit": 20.0,
-        },
+    from academic_test_support import register_verified_user
+    data = register_verified_user(
+        client,
+        email=email,
+        password=password,
+        timezone="America/New_York",
+        weekly_work_hour_limit=20.0,
     )
-    assert resp.status_code == 200, resp.text
-    data = resp.json()["data"]
     return data["user_id"], data["token"]
 
 

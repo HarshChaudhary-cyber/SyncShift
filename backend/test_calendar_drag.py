@@ -9,11 +9,9 @@ client = TestClient(app)
 
 @pytest.fixture
 def headers():
-    response = client.post('/api/v1/auth/register', json={
-        'email': f'drag-{uuid.uuid4().hex}@example.com', 'password': 'Password123!',
-    })
-    assert response.status_code == 200
-    return {'Authorization': 'Bearer ' + response.json()['data']['token']}
+    from academic_test_support import register_verified_user
+    data = register_verified_user(client, email=f'drag-{uuid.uuid4().hex}@example.com', password='Password123!')
+    return {'Authorization': 'Bearer ' + data['token']}
 
 
 @pytest.mark.parametrize('scope', ['this', 'future', 'all'])

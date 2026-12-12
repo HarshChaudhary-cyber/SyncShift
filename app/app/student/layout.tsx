@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import RoleGuard from '@/components/RoleGuard';
-import PortalSidebar from '@/components/ui/PortalSidebar';
+import { useAuthContext } from '@/context/AuthContext';
 import { api, UserInstitutionStatus, StudentProfile, Institution, InstitutionMembership } from '@/lib/api';
 
 // ── Student Context ────────────────────────────────────────────────────────
@@ -30,35 +30,22 @@ export function useStudentAcademic() {
   return useContext(StudentContext);
 }
 
-// ── Student Navigation Items ───────────────────────────────────────────────
-
-const studentNavItems = [
-  { label: 'Dashboard', href: '/student/dashboard', icon: '🏠' },
-  { label: 'My Timetable', href: '/student/timetable', icon: '🗓️' },
-  { label: 'Calendar', href: '/student/calendar', icon: '📅' },
-  { label: 'My Courses', href: '/student/courses', icon: '📚' },
-  { label: 'Work Shifts', href: '/student/shifts', icon: '💼' },
-  { label: 'Study Tasks', href: '/student/tasks', icon: '📝' },
-  { label: 'Smart Planner', href: '/student/planner', icon: '🧠' },
-  { label: 'Conflicts', href: '/student/conflicts', icon: '⚠️' },
-  { label: 'Notifications', href: '/student/notifications', icon: '🔔' },
-  { label: 'Ask SyncShift AI', href: '/student/assistant', icon: '✨' },
-  { label: 'Settings', href: '/student/settings', icon: '⚙️' },
-];
-
 // ── Layout Component ───────────────────────────────────────────────────────
 
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
+  const { user } = useAuthContext();
   const [status, setStatus] = useState<UserInstitutionStatus | null>(null);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const isStudentMember = user?.institution_role === 'student';
 
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
       const [instStatus, studentProf] = await Promise.allSettled([
         api.getMyInstitutionStatus(),
-        api.getMyStudentProfile(),
+        isStudentMember ? api.getMyStudentProfile() : Promise.resolve(null),
       ]);
 
       if (instStatus.status === 'fulfilled') {
@@ -75,7 +62,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isStudentMember]);
 
   useEffect(() => {
     loadData();
@@ -86,7 +73,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
 
   return (
     <ProtectedRoute>
-
+      <RoleGuard allowedPortal="student">
         <StudentContext.Provider
           value={{
             status,
@@ -97,13 +84,11 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
             membership,
           }}
         >
-
-            <div className="academic-content">
-              {children}
-            </div>
-
+          <div className="academic-content">
+            {children}
+          </div>
         </StudentContext.Provider>
-
+      </RoleGuard>
     </ProtectedRoute>
   );
 }

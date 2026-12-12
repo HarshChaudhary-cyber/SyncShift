@@ -17,9 +17,8 @@ def setup_db():
 def test_user_preferences_defaults_and_patch():
     client = TestClient(app)
     # Register user 1
-    r1 = client.post("/api/v1/auth/register", json={"email": "pref1@example.com", "password": "Password123!"})
-    assert r1.status_code == 200
-    token1 = r1.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token1 = register_verified_user(client, email="pref1@example.com", password="Password123!")["token"]
     h1 = {"Authorization": f"Bearer {token1}"}
 
     # Verify defaults
@@ -72,13 +71,12 @@ def test_user_preferences_defaults_and_patch():
 def test_user_preferences_account_isolation():
     client = TestClient(app)
     # Register user A
-    r_a = client.post("/api/v1/auth/register", json={"email": "isolated_a@example.com", "password": "Password123!"})
-    token_a = r_a.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token_a = register_verified_user(client, email="isolated_a@example.com", password="Password123!")["token"]
     h_a = {"Authorization": f"Bearer {token_a}"}
 
     # Register user B
-    r_b = client.post("/api/v1/auth/register", json={"email": "isolated_b@example.com", "password": "Password123!"})
-    token_b = r_b.json()["data"]["token"]
+    token_b = register_verified_user(client, email="isolated_b@example.com", password="Password123!")["token"]
     h_b = {"Authorization": f"Bearer {token_b}"}
 
     # User A updates to 24h & sunday
@@ -92,8 +90,8 @@ def test_user_preferences_account_isolation():
 
 def test_user_preferences_validation():
     client = TestClient(app)
-    r = client.post("/api/v1/auth/register", json={"email": "val_user@example.com", "password": "Password123!"})
-    token = r.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email="val_user@example.com", password="Password123!")["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # Invalid week_starts_on

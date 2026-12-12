@@ -14,28 +14,15 @@ import {
 import {
   api,
   UniversityDashboardData,
-  InstitutionCreatePayload,
   Timetable,
 } from '@/lib/api';
 
 export default function UniversityDashboardPage() {
-  const { status, loading: contextLoading, refresh, institution, isAdmin } = useUniversity();
+  const { status, loading: contextLoading, institution, isAdmin } = useUniversity();
   const [dashboardData, setDashboardData] = useState<UniversityDashboardData | null>(null);
   const [timetables, setTimetables] = useState<Timetable[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Onboarding Form State (for first-time university registration)
-  const [form, setForm] = useState<InstitutionCreatePayload>({
-    name: '',
-    code: '',
-    description: '',
-    country: '',
-    timezone: 'Europe/London',
-    email_domain: '',
-  });
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!institution) return;
@@ -75,28 +62,6 @@ export default function UniversityDashboardPage() {
     };
   }, [institution]);
 
-  const handleOnboardSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.name.trim() || !form.code.trim()) {
-      setFormError('University name and code are required.');
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-      setFormError(null);
-      await api.createInstitution({
-        ...form,
-        code: form.code.trim().toUpperCase(),
-      });
-      await refresh();
-    } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : 'Failed to initialize university. Please try again.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   if (contextLoading) {
     return (
       <div className="flex flex-col items-center justify-center py-20">
@@ -107,127 +72,30 @@ export default function UniversityDashboardPage() {
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // State 1: User has NO institution yet -> Onboarding view
+  // State 1: User has NO institution yet -> Controlled Onboarding Notice
   // ─────────────────────────────────────────────────────────────────────────────
   if (!status?.has_institution) {
     return (
-      <div className="max-w-2xl mx-auto">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-indigo-500/10 mb-4 border border-indigo-500/20">
-            <BuildingLibraryIcon className="w-8 h-8 text-indigo-500" aria-hidden="true" />
+      <div className="max-w-xl mx-auto">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-6 sm:p-8 text-center space-y-4">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[var(--brand-soft)] border border-[var(--border-color)] mx-auto">
+            <BuildingLibraryIcon className="w-7 h-7 text-[var(--brand-accent)]" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-            Set Up Your University
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            University Onboarding Required
           </h1>
-          <p className="text-sm text-indigo-400 font-medium mt-1">
-            Build better timetables and understand their impact on students.
+          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+            New university tenants are provisioned through operator verification to prevent unauthorized administration access.
+            If your institution sent you an invitation link, you can accept it below.
           </p>
-          <p className="text-xs text-[var(--text-secondary)] mt-2 max-w-lg mx-auto leading-relaxed">
-            Register your institution to begin scheduling baseline timetables, managing academic resources,
-            and coordinating conflict-free calendars for students and faculty.
-          </p>
-        </div>
-
-        <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-6 sm:p-8 shadow-sm">
-          {formError && (
-            <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-              {formError}
-            </div>
-          )}
-
-          <form onSubmit={handleOnboardSubmit} className="space-y-5">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
-                Institution Name <span className="text-red-400">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Oxford University / MIT"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
-                  Institution Code <span className="text-red-400">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. OXFORD or MIT"
-                  value={form.code}
-                  onChange={(e) => setForm({ ...form, code: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm uppercase"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
-                  Country
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. United Kingdom"
-                  value={form.country || ''}
-                  onChange={(e) => setForm({ ...form, country: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
-                  Timezone (IANA)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Europe/London"
-                  value={form.timezone || 'Europe/London'}
-                  onChange={(e) => setForm({ ...form, timezone: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
-                  Email Domain
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. ox.ac.uk"
-                  value={form.email_domain || ''}
-                  onChange={(e) => setForm({ ...form, email_domain: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
-                Description
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Brief institutional description or campus notes"
-                value={form.description || ''}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm resize-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full mt-4 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition shadow-sm disabled:opacity-50 cursor-pointer"
-            >
-              {submitting ? 'Setting up Institution…' : 'Initialize Institution & Become Admin'}
-            </button>
-          </form>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <Link href="/invitation" className="ws-button primary">
+              Accept University Invitation
+            </Link>
+            <Link href="/dashboard" className="ws-button">
+              Return to Personal Workspace
+            </Link>
+          </div>
         </div>
       </div>
     );

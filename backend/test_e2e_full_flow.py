@@ -44,15 +44,8 @@ def run_e2e_flow():
     # 1. Login / Register
     user_email = f"e2e_student_{int(time.time())}@example.com"
     user_pwd = "Password123!"
-    reg_resp = client.post("/api/v1/auth/register", json={
-        "email": user_email,
-        "password": user_pwd,
-        "timezone": "Europe/London",
-        "weekly_work_hour_limit": 20.0,
-        "currency": "EUR",
-    })
-    assert reg_resp.status_code == 200, f"Registration failed: {reg_resp.text}"
-    token = reg_resp.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=user_email, password=user_pwd, timezone="Europe/London", weekly_work_hour_limit=20.0, currency="EUR")["token"]
     headers = {"Authorization": f"Bearer {token}"}
     print("[STEP 1] Login / Register: SUCCESS")
 

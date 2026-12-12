@@ -38,17 +38,8 @@ def run_tests():
     # 1. Setup test user
     test_email = f"cal_test_{int(datetime.now().timestamp())}@example.com"
     test_pwd = "Password123!"
-    reg_resp = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": test_email,
-            "password": test_pwd,
-            "timezone": "Europe/Berlin",
-            "weekly_work_hour_limit": 20.0,
-        },
-    )
-    assert reg_resp.status_code == 200, f"Registration failed: {reg_resp.text}"
-    token = reg_resp.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=test_email, password=test_pwd, timezone="Europe/Berlin", weekly_work_hour_limit=20.0)["token"]
     headers = {"Authorization": f"Bearer {token}"}
     print("✓ [TEST 1] User registered & authenticated (Europe/Berlin, 20h limit)")
 

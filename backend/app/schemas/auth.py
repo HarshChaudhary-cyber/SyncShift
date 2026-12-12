@@ -40,6 +40,15 @@ class ResetPasswordRequest(BaseModel):
     new_password: str
 
 
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(..., min_length=16, max_length=512)
+
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr
+    captcha_token: Optional[str] = None
+
+
 class PublicInstitutionOut(BaseModel):
     id: int
     name: str
@@ -60,12 +69,16 @@ class OAuthMicrosoftRequest(BaseModel):
 class AuthResponseData(BaseModel):
     user_id: int
     email: str
-    token: str
+    token: Optional[str] = None
     timezone: Optional[str] = None
     display_name: Optional[str] = None
     avatar_url: Optional[str] = None
     institution_id: Optional[int] = None
     institution_role: Optional[str] = None  # 'student' | 'faculty' | 'professor' | 'admin' | 'super_admin'
+    email_verified: bool = True
+    verification_required: bool = False
+    verification_email_sent: bool = False
+    message: Optional[str] = None
 
 
 class UserProfileData(BaseModel):

@@ -36,15 +36,23 @@ REGISTER_PAYLOAD = {
 
 @pytest.fixture(scope="module")
 def test_user():
-    """Create a test user and clean up after tests."""
-    resp = client.post("/api/v1/auth/register", json=REGISTER_PAYLOAD)
-    # Accept both 200 (new) and 409 (existing) — clean up either way
-    if resp.status_code == 200:
-        user_id = resp.json()["data"]["user_id"]
-    else:
-        # Login to get user_id
+    """Create a verified test user and clean up after tests."""
+    from academic_test_support import register_verified_user
+    db = next(get_db())
+    existing = db.query(User).filter(User.email == REGISTER_PAYLOAD["email"]).first()
+    db.close()
+    if existing:
         lr = client.post("/api/v1/auth/login", json={"identifier": REGISTER_PAYLOAD["email"], "password": REGISTER_PAYLOAD["password"]})
         user_id = lr.json()["data"]["user_id"]
+    else:
+        data = register_verified_user(
+            client,
+            email=REGISTER_PAYLOAD["email"],
+            password=REGISTER_PAYLOAD["password"],
+            timezone=REGISTER_PAYLOAD["timezone"],
+            weekly_work_hour_limit=REGISTER_PAYLOAD["weekly_work_hour_limit"],
+        )
+        user_id = data["user_id"]
     yield user_id
 
 

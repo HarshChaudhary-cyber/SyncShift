@@ -55,8 +55,11 @@ export default function MicrosoftCallbackPage() {
     (async () => {
       try {
         const res = await api.oauthMicrosoft(idToken, captchaToken, nonce);
-        await loginWithOAuthData(res);
-        const destination = safeReturnUrl(sessionStorage.getItem('syncshift_oauth_return'));
+        const authedUser = await loginWithOAuthData(res);
+        const destination = safeReturnUrl(
+          sessionStorage.getItem('syncshift_oauth_return'),
+          getPortalRedirect(authedUser?.institution_role ?? res.institution_role)
+        );
         sessionStorage.removeItem('syncshift_oauth_return');
         router.replace(destination);
       } catch (err: unknown) {

@@ -29,12 +29,8 @@ client = TestClient(app)
 def test_study_planner_calendar_analytics_integration():
     uid = str(uuid.uuid4())[:8]
     email = f"study_integrated_{uid}@example.com"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": "Password123!", "name": "Integrated Student"},
-    )
-    assert reg.status_code == 200
-    token = reg.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=email, password="Password123!", name="Integrated Student")["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # Setup Schedule:

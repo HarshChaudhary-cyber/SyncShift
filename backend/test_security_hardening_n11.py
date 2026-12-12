@@ -46,19 +46,16 @@ client = TestClient(app)
 
 
 def _create_user(prefix="user"):
+    from academic_test_support import register_verified_user
     uid = str(uuid.uuid4())[:8]
     email = f"{prefix}_{uid}@testsecurity.org"
-    resp = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "Password123!",
-            "name": f"Test {prefix.capitalize()} {uid}",
-            "weekly_work_hour_limit": 20.0,
-        },
+    data = register_verified_user(
+        client,
+        email=email,
+        password="Password123!",
+        name=f"Test {prefix.capitalize()} {uid}",
+        weekly_work_hour_limit=20.0,
     )
-    assert resp.status_code == 200, resp.text
-    data = resp.json()["data"]
     return data["token"], data["user_id"], email
 
 

@@ -147,12 +147,8 @@ def test_schedule_health_api_endpoint():
     """Integration test verifying GET /api/v1/analytics/health and user isolation."""
     uid = str(uuid.uuid4())[:8]
     email = f"health_student_{uid}@example.com"
-    r = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": "Password123!", "name": "Health Student"},
-    )
-    assert r.status_code == 200
-    token = r.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=email, password="Password123!", name="Health Student")["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # 1. New user has 100 Excellent health score

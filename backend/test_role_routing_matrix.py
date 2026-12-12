@@ -93,6 +93,7 @@ def _create_user_with_membership(email: str, password: str, role: Optional[str] 
             password_hash=_hash_pwd(password),
             timezone="Europe/London",
             weekly_work_hour_limit=20.0,
+            email_verified=True,
         )
         db.add(user)
         db.commit()

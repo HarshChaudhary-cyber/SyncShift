@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { BriefcaseIcon } from '@heroicons/react/24/outline';
 import { api, BlockOut, getAuthToken } from '@/lib/api';
 import { CalendarProvider } from '@/context/CalendarContext';
 import BlockModal from '@/components/calendar/BlockModal';
@@ -62,8 +63,10 @@ function ShiftsContent() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-6 shadow-sm">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">💼</span>
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--brand-accent)] flex items-center justify-center">
+              <BriefcaseIcon className="w-5 h-5" aria-hidden="true" />
+            </div>
             <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">Work Shifts</h1>
           </div>
           <p className="text-xs text-[var(--text-secondary)] mt-1">
@@ -107,7 +110,9 @@ function ShiftsContent() {
           </div>
         ) : shifts.length === 0 ? (
           <div className="py-12 text-center space-y-3">
-            <span className="text-4xl">☕</span>
+            <div className="w-12 h-12 rounded-2xl bg-[var(--bg-secondary)] text-[var(--text-muted)] flex items-center justify-center mx-auto">
+              <BriefcaseIcon className="w-6 h-6" aria-hidden="true" />
+            </div>
             <p className="text-sm font-medium text-[var(--text-secondary)]">No work shifts recorded yet.</p>
             <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
               Add your job shifts so SyncShift can protect your working hours and alert you when classes conflict.
@@ -129,8 +134,8 @@ function ShiftsContent() {
               return (
                 <div key={shift.id} className="py-3.5 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 font-bold text-xs">
-                      💼
+                    <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400">
+                      <BriefcaseIcon className="w-4 h-4" aria-hidden="true" />
                     </div>
                     <div>
                       <h3 className="text-sm font-semibold text-[var(--text-primary)]">{shift.title}</h3>

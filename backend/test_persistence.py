@@ -31,15 +31,10 @@ def test_full_persistence_flow(monkeypatch):
     password = "SecurePassword123!"
 
     # 1. Register User A
-    res_reg_a = client.post("/api/v1/auth/register", json={
-        "email": email_a,
-        "password": password,
-        "timezone": "Europe/London",
-        "weekly_work_hour_limit": 20.0,
-    })
-    assert res_reg_a.status_code in (200, 201), f"User A registration failed: {res_reg_a.text}"
-    token_a = res_reg_a.json()["data"]["token"]
-    user_a_id = res_reg_a.json()["data"]["user_id"]
+    from academic_test_support import register_verified_user
+    data_a = register_verified_user(client, email=email_a, password=password, timezone="Europe/London", weekly_work_hour_limit=20.0)
+    token_a = data_a["token"]
+    user_a_id = data_a["user_id"]
     headers_a = {"Authorization": f"Bearer {token_a}"}
 
     # Verify GET /auth/me returns 200
@@ -128,14 +123,9 @@ def test_full_persistence_flow(monkeypatch):
     assert debug_data["oldest_block"]["title"] == "CS210 Lecture"
 
     # 5. Check User B Isolation: Register User B
-    res_reg_b = client.post("/api/v1/auth/register", json={
-        "email": email_b,
-        "password": password,
-        "timezone": "Europe/London",
-    })
-    assert res_reg_b.status_code in (200, 201)
-    token_b = res_reg_b.json()["data"]["token"]
-    user_b_id = res_reg_b.json()["data"]["user_id"]
+    data_b = register_verified_user(client, email=email_b, password=password, timezone="Europe/London")
+    token_b = data_b["token"]
+    user_b_id = data_b["user_id"]
     headers_b = {"Authorization": f"Bearer {token_b}"}
 
     # User B fetches blocks -> must be 0 (isolated from User A)

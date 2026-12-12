@@ -265,6 +265,8 @@ def get_or_create_user(db, email: str, display_name: str, password_plain: str, t
             timezone=timezone_name,
             weekly_work_hour_limit=20.0,
             theme="dark",
+            email_verified=True,
+            email_verified_at=datetime.now(timezone.utc),
         )
         db.add(user)
         db.commit()
@@ -274,6 +276,9 @@ def get_or_create_user(db, email: str, display_name: str, password_plain: str, t
         user.name = display_name
         user.timezone = timezone_name
         user.deleted_at = None
+        if not getattr(user, "email_verified", False):
+            user.email_verified = True
+            user.email_verified_at = datetime.now(timezone.utc)
         # Always verify/update to the fixed demo password
         if not user.password_hash or not verify_password(password_plain, user.password_hash):
             user.password_hash = hash_password(password_plain)

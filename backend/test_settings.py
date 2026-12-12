@@ -13,12 +13,8 @@ def test_settings_patch_profile():
     """Verify PATCH /auth/me updates profile fields including currency, language, theme, and 0-168 limits."""
     email = f"settings_user_{int(time.time()*1000)}@test.com"
     pwd = "Password123!"
-    reg_resp = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": pwd, "timezone": "Europe/London", "weekly_work_hour_limit": 20.0},
-    )
-    assert reg_resp.status_code == 200, reg_resp.text
-    token = reg_resp.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=email, password=pwd, timezone="Europe/London", weekly_work_hour_limit=20.0)["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # Verify GET /auth/me initial defaults
@@ -62,12 +58,8 @@ def test_settings_change_password():
     old_pwd = "OldPassword123!"
     new_pwd = "NewPassword456!"
 
-    reg_resp = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": old_pwd, "timezone": "Europe/London", "weekly_work_hour_limit": 20.0},
-    )
-    assert reg_resp.status_code == 200
-    token = reg_resp.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=email, password=old_pwd, timezone="Europe/London", weekly_work_hour_limit=20.0)["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # Wrong current password -> 401
@@ -109,13 +101,10 @@ def test_settings_delete_account_and_soft_delete():
     email = f"del_user_{int(time.time()*1000)}@test.com"
     pwd = "DeletePassword123!"
 
-    reg_resp = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": pwd, "timezone": "Europe/London", "weekly_work_hour_limit": 20.0},
-    )
-    assert reg_resp.status_code == 200
-    token = reg_resp.json()["data"]["token"]
-    user_id = reg_resp.json()["data"]["user_id"]
+    from academic_test_support import register_verified_user
+    d = register_verified_user(client, email=email, password=pwd, timezone="Europe/London", weekly_work_hour_limit=20.0)
+    token = d["token"]
+    user_id = d["user_id"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # Create a time block for this user
@@ -165,12 +154,8 @@ def test_settings_export_data():
     email = f"export_user_{int(time.time()*1000)}@test.com"
     pwd = "ExportPassword123!"
 
-    reg_resp = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": pwd, "timezone": "Europe/London", "weekly_work_hour_limit": 20.0},
-    )
-    assert reg_resp.status_code == 200
-    token = reg_resp.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=email, password=pwd, timezone="Europe/London", weekly_work_hour_limit=20.0)["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     export_resp = client.get("/api/v1/auth/export", headers=headers)
@@ -189,12 +174,8 @@ def test_settings_currency_and_dashboard_integration():
     email = f"currency_dash_{int(time.time()*1000)}@test.com"
     pwd = "Password123!"
 
-    reg_resp = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": pwd, "timezone": "Europe/London", "weekly_work_hour_limit": 20.0},
-    )
-    assert reg_resp.status_code == 200
-    token = reg_resp.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=email, password=pwd, timezone="Europe/London", weekly_work_hour_limit=20.0)["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # 1. Initial dashboard currency should be ₹ (or INR)

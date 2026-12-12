@@ -13,7 +13,7 @@ client = TestClient(app)
 
 
 def test_auth_registration_success():
-    """Test successful user registration with auto-login token."""
+    """Test successful user registration creates an unverified account requiring email verification."""
     email = f"student_new_{int(time.time())}@university.edu"
     resp = client.post(
         "/api/v1/auth/register",
@@ -27,7 +27,9 @@ def test_auth_registration_success():
     assert resp.status_code == 200, resp.text
     data = resp.json()["data"]
     assert data["email"] == email
-    assert "token" in data
+    assert data["token"] is None
+    assert data["email_verified"] is False
+    assert data["verification_required"] is True
     assert isinstance(data["user_id"], int)
 
     # Verify password was hashed in DB (never plaintext)
@@ -119,17 +121,9 @@ def test_auth_login_success_and_failures():
     email = f"student_login_{int(time.time())}@university.edu"
     password = "CorrectPassword123"
 
-    # Register user
-    reg_resp = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": password,
-            "timezone": "Europe/Berlin",
-            "weekly_work_hour_limit": 18.0,
-        },
-    )
-    assert reg_resp.status_code == 200
+    # Register + verify user
+    from academic_test_support import register_verified_user
+    register_verified_user(client, email=email, password=password, timezone="Europe/Berlin", weekly_work_hour_limit=18.0)
 
     # Successful login
     login_resp = client.post("/api/v1/auth/login", json={"email": email, "password": password})
@@ -163,16 +157,8 @@ def test_auth_me_endpoint():
     """GET /auth/me returns authenticated user details."""
     email = f"student_me_{int(time.time())}@university.edu"
     password = "Password123"
-    reg_resp = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": password,
-            "timezone": "Asia/Tokyo",
-            "weekly_work_hour_limit": 25.0,
-        },
-    )
-    token = reg_resp.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(client, email=email, password=password, timezone="Asia/Tokyo", weekly_work_hour_limit=25.0)["token"]
 
     resp = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 200
@@ -207,20 +193,13 @@ def test_user_data_isolation():
     """
     # 1. Register Student A
     email_a = f"student_a_{int(time.time())}@university.edu"
-    resp_a = client.post(
-        "/api/v1/auth/register",
-        json={"email": email_a, "password": "Password123!", "timezone": "Europe/London", "weekly_work_hour_limit": 20.0},
-    )
-    token_a = resp_a.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token_a = register_verified_user(client, email=email_a, password="Password123!", timezone="Europe/London", weekly_work_hour_limit=20.0)["token"]
     headers_a = {"Authorization": f"Bearer {token_a}"}
 
     # 2. Register Student B
     email_b = f"student_b_{int(time.time())}@university.edu"
-    resp_b = client.post(
-        "/api/v1/auth/register",
-        json={"email": email_b, "password": "Password123!", "timezone": "Europe/London", "weekly_work_hour_limit": 20.0},
-    )
-    token_b = resp_b.json()["data"]["token"]
+    token_b = register_verified_user(client, email=email_b, password="Password123!", timezone="Europe/London", weekly_work_hour_limit=20.0)["token"]
     headers_b = {"Authorization": f"Bearer {token_b}"}
 
     # Student A creates a shift
@@ -290,16 +269,14 @@ def test_auth_registration_optional_timezone():
 def test_auth_patch_profile():
     """PATCH /auth/me allows updating timezone and weekly work hour limit."""
     email = f"student_patch_{int(time.time())}@university.edu"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "Password123!",
-            "timezone": "Europe/London",
-            "weekly_work_hour_limit": 20.0,
-        },
-    )
-    token = reg.json()["data"]["token"]
+    from academic_test_support import register_verified_user
+    token = register_verified_user(
+        client,
+        email=email,
+        password="Password123!",
+        timezone="Europe/London",
+        weekly_work_hour_limit=20.0,
+    )["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # Update timezone and limit

@@ -71,13 +71,13 @@ function DashboardContent() {
       <header className="mb-8">
         <div className="flex items-center justify-between gap-4 mb-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[var(--brand)] mb-1">
+            <p className="text-xs font-bold uppercase tracking-wider text-primary-500 mb-1">
               {data ? new Date(data.today.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : 'Today'}
             </p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary">
               Hey, {user?.display_name ? user.display_name.split(' ')[0] : 'there'} 👋
             </h1>
-            <p className="text-sm text-[var(--text-secondary)] mt-1">
+            <p className="text-sm text-text-secondary mt-1">
               Your university schedule & personal life, in one social feed.
             </p>
           </div>
@@ -99,9 +99,9 @@ function DashboardContent() {
       </header>
 
       {error && (
-        <div className="mb-6 p-4 rounded-2xl border border-[var(--rose)] bg-[var(--rose-soft)] text-[var(--rose)] flex items-center justify-between gap-4 animate-slide-up">
+        <div className="mb-6 p-4 rounded-2xl border border-rose-500 bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 flex items-center justify-between gap-4 animate-slide-up">
           <span className="text-sm font-medium">{error}</span>
-          <button onClick={load} className="text-sm font-semibold underline hover:text-[var(--rose-hover)]">
+          <button onClick={load} className="text-sm font-semibold underline hover:text-rose-500">
             Retry
           </button>
         </div>
@@ -109,8 +109,8 @@ function DashboardContent() {
 
       {loading && !data ? (
         <div className="flex flex-col items-center justify-center py-20 space-y-4 animate-fade-in">
-          <div className="w-10 h-10 border-4 border-[var(--brand)] border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-medium text-[var(--text-secondary)]">Loading your social feed…</p>
+          <div className="w-10 h-10 border-4 border-primary-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-medium text-text-secondary">Loading your social feed…</p>
         </div>
       ) : (
         data && (
