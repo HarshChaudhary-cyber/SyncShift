@@ -52,6 +52,8 @@ import {
   CalendarDefaultView,
 } from '@/lib/preferences';
 import { isProfessor } from '@/lib/academic';
+import EmailChangeSection from '@/components/settings/EmailChangeSection';
+import LinkGoogleButton from '@/components/settings/LinkGoogleButton';
 
 export type SettingsCategoryKey =
   | 'account'
@@ -844,7 +846,7 @@ export function SettingsContent() {
                   />
                 </label>
                 <label>
-                  <span>Email address (Authoritative sign-in identifier)</span>
+                  <span>Registered email ({user?.email_verified !== false ? 'Verified' : 'Pending verification'} · Admin-controlled)</span>
                   <input
                     type="text"
                     value={user?.email || ''}
@@ -1003,6 +1005,7 @@ export function SettingsContent() {
             </form>
           </section>
 
+          <EmailChangeSection user={user} onToast={showToast} />
           {/* Super Admin institutional policy link */}
           {isSuperAdmin && (
             <section className="ws-panel" style={{ borderColor: 'rgba(99,102,241,0.4)' }}>
@@ -1723,6 +1726,10 @@ export function SettingsContent() {
                 Your account signs in securely using {oauthProviderName}. Password change is managed through your external identity provider.
               </div>
             )}
+            <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+              <div><strong style={{ fontSize: 13 }}>Google Identity Linking</strong><p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{user?.oauth_provider === 'google' ? 'Your SyncShift account is linked to your verified Google identity.' : 'Explicitly link a Google account matching your registered email.'}</p></div>
+              {user?.oauth_provider !== 'google' && <LinkGoogleButton onLinked={() => { void refreshUser(); showToast('Google account linked successfully', 'success'); }} onError={(msg) => showToast(msg, 'error')} />}
+            </div>
           </section>
 
           {/* Audit Logs */}

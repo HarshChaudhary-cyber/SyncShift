@@ -37,7 +37,10 @@ export interface UserProfile {
   has_password?: boolean;
   created_at?: string | null;
   institution_id?: number | null;
+  institution_name?: string | null;
   institution_role?: 'student' | 'professor' | 'admin' | 'super_admin' | string | null;
+  email_verified?: boolean;
+  email_registration_policy?: 'approved_emails' | 'institutional_domain_only' | string | null;
 }
 
 export interface UserProfileUpdatePayload {
@@ -670,6 +673,9 @@ export interface AuthResponseData {
   email_verified?: boolean;
   verification_required?: boolean;
   verification_email_sent?: boolean;
+  requires_institution_selection?: boolean;
+  selection_token?: string | null;
+  institutions?: PublicInstitution[] | null;
   message?: string | null;
 }
 
@@ -845,8 +851,73 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email: email.trim(), captcha_token }),
     }),
-  oauthGoogle: (id_token: string, captcha_token?: string) =>
-    request<AuthResponseData>('/auth/oauth/google', { method: 'POST', body: JSON.stringify({ id_token, captcha_token }) }),
+  oauthGoogle: (
+    id_token: string,
+    captcha_token?: string,
+    options?: { institution_id?: number; institution_code?: string; require_institution?: boolean }
+  ) =>
+    request<AuthResponseData>('/auth/oauth/google', {
+      method: 'POST',
+      body: JSON.stringify({
+        id_token,
+        captcha_token,
+        institution_id: options?.institution_id,
+        institution_code: options?.institution_code,
+        require_institution: options?.require_institution ?? false,
+      }),
+    }),
+  linkGoogleAuthenticated: (id_token: string) =>
+    request<{ message: string }>('/auth/oauth/google/link', {
+      method: 'POST',
+      body: JSON.stringify({ id_token }),
+    }),
+  linkGoogleWithPassword: (id_token: string, password: string) =>
+    request<AuthResponseData>('/auth/oauth/google/link-confirm', {
+      method: 'POST',
+      body: JSON.stringify({ id_token, password }),
+    }),
+  requestPasswordlessLogin: (email: string, institution_id?: number, captcha_token?: string) =>
+    request<{ message: string; cooldown_seconds: number }>('/auth/passwordless/request', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim(), institution_id, captcha_token }),
+    }),
+  verifyPasswordlessLogin: (payload: { token?: string; email?: string; otp?: string; institution_id?: number }) =>
+    request<AuthResponseData>('/auth/passwordless/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  selectInstitutionAfterAuth: (selection_token: string, institution_id: number) =>
+    request<AuthResponseData>('/auth/select-institution', {
+      method: 'POST',
+      body: JSON.stringify({ selection_token, institution_id }),
+    }),
+  submitAccessRequest: (payload: {
+    institution_id: number;
+    email: string;
+    full_name?: string;
+    student_number?: string;
+    program?: string;
+    note?: string;
+    captcha_token?: string;
+  }) =>
+    request<{ message: string }>('/auth/request-access', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getMyEmailChangeRequests: () =>
+    request<EmailChangeRequestRecord[]>('/auth/email-change-requests'),
+  createEmailChangeRequest: (proposed_email: string, reason?: string) =>
+    request<EmailChangeRequestRecord>('/auth/email-change-requests', {
+      method: 'POST',
+      body: JSON.stringify({ proposed_email: proposed_email.trim(), reason }),
+    }),
+  verifyEmailChangeRequest: (payload: { request_id?: number; otp?: string; token?: string }) =>
+    request<EmailChangeRequestRecord>('/auth/email-change-requests/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  cancelEmailChangeRequest: (requestId: number) =>
+    request<{ message: string }>(`/auth/email-change-requests/${requestId}`, { method: 'DELETE' }),
   oauthMicrosoft: (id_token: string, captcha_token?: string, nonce?: string) =>
     request<AuthResponseData>('/auth/oauth/microsoft', { method: 'POST', body: JSON.stringify({ id_token, captcha_token, nonce }) }),
   getAuthMe: () => request<UserProfile>('/auth/me'),
@@ -1267,6 +1338,81 @@ export const api = {
     const qs = q.toString();
     return request<DepartmentComparisonItem[]>(`/institutions/${institutionId}/analytics/departments${qs ? `?${qs}` : ''}`);
   },
+
+  // ── Institution-Approved Student Roster, CSV Import, Access & Email Changes ──
+  getApprovedEmails: (institutionId: number, q?: string, status?: string) => {
+    const params = new URLSearchParams();
+    if (q) params.append('q', q);
+    if (status) params.append('status', status);
+    const qs = params.toString();
+    return request<ApprovedEmailRecord[]>(`/institutions/${institutionId}/approved-emails${qs ? `?${qs}` : ''}`);
+  },
+  createApprovedEmail: (
+    institutionId: number,
+    payload: { email: string; approved_role?: 'student' | 'professor'; student_number?: string; program?: string; year_of_study?: number }
+  ) =>
+    request<ApprovedEmailRecord>(`/institutions/${institutionId}/approved-emails`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateApprovedEmail: (
+    institutionId: number,
+    recordId: number,
+    payload: { status?: 'approved' | 'active' | 'revoked'; student_number?: string; program?: string; year_of_study?: number }
+  ) =>
+    request<ApprovedEmailRecord>(`/institutions/${institutionId}/approved-emails/${recordId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteApprovedEmail: (institutionId: number, recordId: number) =>
+    request<{ deleted: boolean }>(`/institutions/${institutionId}/approved-emails/${recordId}`, { method: 'DELETE' }),
+  downloadApprovedEmailsCsvTemplate: async (institutionId: number): Promise<string> => {
+    const token = getAuthToken();
+    const res = await fetch(`${API_BASE}/institutions/${institutionId}/approved-emails/csv-template`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new ApiError('Failed to download CSV template', res.status);
+    return res.text();
+  },
+  previewApprovedEmailsCsv: async (institutionId: number, file: File): Promise<CsvPreviewResponse> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request<CsvPreviewResponse>(`/institutions/${institutionId}/approved-emails/csv-preview`, {
+      method: 'POST',
+      body: formData,
+    });
+  },
+  importApprovedEmailsCsv: async (institutionId: number, file: File): Promise<CsvImportSummary> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request<CsvImportSummary>(`/institutions/${institutionId}/approved-emails/csv-import`, {
+      method: 'POST',
+      body: formData,
+    });
+  },
+  importApprovedEmailsRows: (institutionId: number, rows: CsvImportRowInput[]) =>
+    request<CsvImportSummary>(`/institutions/${institutionId}/approved-emails/csv-import-rows`, {
+      method: 'POST',
+      body: JSON.stringify({ rows }),
+    }),
+  getAccessRequests: (institutionId: number, status?: string) =>
+    request<AccessRequestRecord[]>(
+      `/institutions/${institutionId}/access-requests${status ? `?status=${encodeURIComponent(status)}` : ''}`
+    ),
+  decideAccessRequest: (institutionId: number, requestId: number, decision: 'approve' | 'reject', reason?: string) =>
+    request<AccessRequestRecord>(`/institutions/${institutionId}/access-requests/${requestId}/decision`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, reason }),
+    }),
+  getAdminEmailChangeRequests: (institutionId: number, status?: string) =>
+    request<AdminEmailChangeRequestRecord[]>(
+      `/institutions/${institutionId}/email-change-requests${status ? `?status=${encodeURIComponent(status)}` : ''}`
+    ),
+  decideEmailChangeRequest: (institutionId: number, requestId: number, decision: 'approve' | 'reject', reason?: string) =>
+    request<AdminEmailChangeRequestRecord>(`/institutions/${institutionId}/email-change-requests/${requestId}/decision`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, reason }),
+    }),
 };
 
 // ── Task N5 Smart Planning Interfaces ─────────────────────────────────────
@@ -1392,6 +1538,7 @@ export interface Institution {
   country?: string | null;
   timezone: string;
   email_domain?: string | null;
+  email_registration_policy?: 'approved_emails' | 'institutional_domain_only' | string;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -1404,6 +1551,7 @@ export interface InstitutionCreatePayload {
   country?: string;
   timezone?: string;
   email_domain?: string;
+  email_registration_policy?: 'approved_emails' | 'institutional_domain_only';
 }
 
 export interface InstitutionUpdatePayload {
@@ -1413,7 +1561,121 @@ export interface InstitutionUpdatePayload {
   country?: string | null;
   timezone?: string;
   email_domain?: string | null;
+  email_registration_policy?: 'approved_emails' | 'institutional_domain_only';
   is_active?: boolean;
+}
+
+export interface ApprovedEmailRecord {
+  id: number;
+  institution_id: number;
+  email: string;
+  approved_role: 'student' | 'professor' | string;
+  student_number?: string | null;
+  program?: string | null;
+  year_of_study?: number | null;
+  status: 'approved' | 'active' | 'revoked' | string;
+  source: string;
+  created_by_user_id?: number | null;
+  activated_user_id?: number | null;
+  activated_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CsvRowPreview {
+  row_number: number;
+  email: string;
+  student_number?: string | null;
+  program?: string | null;
+  year_of_study?: number | null;
+  status: 'valid' | 'invalid' | 'duplicate_in_file' | 'already_approved';
+  errors: string[];
+}
+
+export interface CsvPreviewResponse {
+  institution_id: number;
+  email_registration_policy: string;
+  official_email_domain?: string | null;
+  total_rows: number;
+  valid_count: number;
+  invalid_count: number;
+  duplicate_count: number;
+  already_approved_count: number;
+  can_import: boolean;
+  rows: CsvRowPreview[];
+}
+
+export interface CsvImportRowInput {
+  email: string;
+  student_number?: string | null;
+  program?: string | null;
+  year_of_study?: number | null;
+}
+
+export interface CsvImportSummary {
+  imported_count: number;
+  skipped_existing_count: number;
+  total_processed: number;
+  institution_id: number;
+}
+
+export interface AccessRequestRecord {
+  id: number;
+  institution_id: number;
+  email: string;
+  full_name?: string | null;
+  student_number?: string | null;
+  program?: string | null;
+  note?: string | null;
+  status: 'pending' | 'approved' | 'rejected' | string;
+  decision_reason?: string | null;
+  decided_by_user_id?: number | null;
+  decided_at?: string | null;
+  created_at: string;
+}
+
+export interface EmailChangeApprovalItem {
+  institution_id: number;
+  institution_name?: string | null;
+  status: string;
+  decision_reason?: string | null;
+  decided_at?: string | null;
+}
+
+export interface EmailChangeRequestRecord {
+  id: number;
+  user_id: number;
+  institution_id?: number | null;
+  current_email: string;
+  proposed_email: string;
+  reason?: string | null;
+  new_email_verified: boolean;
+  new_email_verified_at?: string | null;
+  status: 'pending_verification' | 'pending_approval' | 'approved' | 'rejected' | 'cancelled' | string;
+  decision_reason?: string | null;
+  decided_at?: string | null;
+  created_at: string;
+  approvals: EmailChangeApprovalItem[];
+}
+
+export interface AdminEmailChangeRequestRecord {
+  approval_id: number;
+  request_id: number;
+  user_id: number;
+  user_name?: string | null;
+  current_email: string;
+  proposed_email: string;
+  reason?: string | null;
+  new_email_verified: boolean;
+  new_email_verified_at?: string | null;
+  request_status: string;
+  approval_status: string;
+  decision_reason?: string | null;
+  decided_by_user_id?: number | null;
+  decided_at?: string | null;
+  total_institutions_required: number;
+  approved_institutions_count: number;
+  created_at: string;
 }
 
 export interface InstitutionMembership {

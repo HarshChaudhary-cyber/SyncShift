@@ -14,6 +14,10 @@ class InstitutionBase(BaseModel):
     country: Optional[str] = Field(default=None, max_length=100)
     timezone: str = Field(default="Europe/London", max_length=64)
     email_domain: Optional[str] = Field(default=None, max_length=255)
+    email_registration_policy: str = Field(
+        default="approved_emails",
+        pattern="^(approved_emails|institutional_domain_only)$",
+    )
 
 
 class InstitutionCreate(InstitutionBase):
@@ -34,6 +38,10 @@ class InstitutionUpdate(BaseModel):
     country: Optional[str] = Field(default=None, max_length=100)
     timezone: Optional[str] = Field(default=None, max_length=64)
     email_domain: Optional[str] = Field(default=None, max_length=255)
+    email_registration_policy: Optional[str] = Field(
+        default=None,
+        pattern="^(approved_emails|institutional_domain_only)$",
+    )
     is_active: Optional[bool] = None
 
     @model_validator(mode="after")

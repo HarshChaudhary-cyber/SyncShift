@@ -25,6 +25,13 @@ from app.models.timetable import Timetable
 from app.models.timetable_version import TimetableVersion
 from app.models.course_meeting import CourseMeeting, SectionMeeting
 from app.models.assistant_conversation import AssistantConversation, AssistantMessage
+from app.models.institution_auth import (
+    EmailChangeApproval,
+    InstitutionAccessRequest,
+    InstitutionApprovedEmail,
+    PasswordlessAuthChallenge,
+    UserEmailChangeRequest,
+)
 
 __all__ = [
     "User",
@@ -64,5 +71,10 @@ __all__ = [
     "SectionMeeting",
     "AssistantConversation",
     "AssistantMessage",
+    "InstitutionApprovedEmail",
+    "PasswordlessAuthChallenge",
+    "UserEmailChangeRequest",
+    "EmailChangeApproval",
+    "InstitutionAccessRequest",
 ]
 from .academic_experience import ProfessionalProfile, AcademicInvitation, LectureRecord, AcademicHistory, SharedAppointment, AppointmentAudience

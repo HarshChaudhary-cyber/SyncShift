@@ -55,6 +55,9 @@ from app.schemas.institution import (
     UserInstitutionStatus,
 )
 
+from app.services.audit import record_audit_log
+from app.services.institution_auth import normalize_institution_domain, VALID_EMAIL_POLICIES
+
 router = APIRouter(prefix="/institutions", tags=["Institutions"])
 
 
@@ -203,12 +206,57 @@ def update_institution(
     if body.timezone is not None:
         institution.timezone = body.timezone
     if body.email_domain is not None:
-        institution.email_domain = body.email_domain
+        raw_dom = body.email_domain.strip()
+        if raw_dom == "":
+            institution.email_domain = None
+        else:
+            norm_dom = normalize_institution_domain(raw_dom)
+            if not norm_dom:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={
+                        "code": "invalid_email_domain",
+                        "message": "Enter a valid official domain name such as university.edu (no @ or spaces).",
+                    },
+                )
+            institution.email_domain = norm_dom
+    if body.email_registration_policy is not None:
+        if body.email_registration_policy not in VALID_EMAIL_POLICIES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "code": "invalid_email_policy",
+                    "message": "Policy must be 'approved_emails' or 'institutional_domain_only'.",
+                },
+            )
+        if body.email_registration_policy == "institutional_domain_only" and not normalize_institution_domain(institution.email_domain):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "code": "institutional_domain_not_configured",
+                    "message": "Configure a valid official email domain before enabling Official Institutional Email Only mode.",
+                },
+            )
+        institution.email_registration_policy = body.email_registration_policy
     if body.is_active is not None:
         institution.is_active = body.is_active
 
     db.commit()
     db.refresh(institution)
+
+    record_audit_log(
+        db=db,
+        user_id=context.user_id,
+        action="INSTITUTION_SETTINGS_UPDATED",
+        entity_type="institution",
+        entity_id=institution.id,
+        description=f"Updated settings for {institution.name} (policy={institution.email_registration_policy}, domain={institution.email_domain})",
+        metadata={
+            "institution_id": institution.id,
+            "email_registration_policy": institution.email_registration_policy,
+            "email_domain": institution.email_domain,
+        },
+    )
 
     return DataResponse(data=InstitutionOut.model_validate(institution))
 

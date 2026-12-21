@@ -80,13 +80,15 @@ graph TD
 
 ## 🔒 Security & Privacy Architecture (N11 Hardened)
 
-SyncShift implements the following security controls; remaining rollout requirements are documented in the readiness review:
+SyncShift implements the following security controls; remaining rollout requirements are documented in the readiness review and [authentication flow guide](docs/authentication-flow.md):
 
-1. **Strict Multi-Tenant Isolation:** Database queries and API dependencies strictly scope data by `institution_id`. Tenant hopping via IDOR is systematically blocked and tested.
-2. **Role-Based Access Control (RBAC):** Hierarchical permissions (`student`, `professor`, `admin`, `super_admin`) enforced via FastAPI dependencies.
-3. **Student Privacy Guardrails:** Personal shifts and private blocks are protected from administrator surveillance. University analytics compute only anonymized, aggregate metrics.
-4. **Governed AI Architecture:** The assistant runs over deterministic internal tools with system prompts enforcing tenant boundaries, role-scoped permissions and validated mutations.
-5. **Robust File & Payload Validation:** Magic-byte sniffing, size limits, and sanitization prevent malicious upload injection.
+1. **Institution-Approved Passwordless Student Auth:** Students sign in via **Continue with Google** or single-use **email magic link / 6-digit OTP** only after an institution administrator approves their email (individually or via transactional CSV roster import). Email registration policy supports both approved personal/institutional emails (default) and strict official-domain-only mode.
+2. **Admin-Controlled Email Changes:** Students cannot directly edit `User.email`. Email changes require verifying ownership of the new address and explicit administrator approval across all affected institutions, with session revocation and audit logging.
+3. **Strict Multi-Tenant Isolation:** Database queries and API dependencies strictly scope data by `institution_id`. Tenant hopping via IDOR is systematically blocked and tested.
+4. **Role-Based Access Control (RBAC):** Hierarchical permissions (`student`, `professor`, `admin`, `super_admin`) enforced via FastAPI dependencies.
+5. **Student Privacy Guardrails:** Personal shifts and private blocks are protected from administrator surveillance. University analytics compute only anonymized, aggregate metrics.
+6. **Governed AI Architecture:** The assistant runs over deterministic internal tools with system prompts enforcing tenant boundaries, role-scoped permissions and validated mutations.
+7. **Robust File & Payload Validation:** Magic-byte sniffing, size limits, and sanitization prevent malicious upload injection.
 
 ---
 
@@ -98,7 +100,7 @@ SyncShift implements the following security controls; remaining rollout requirem
 | **Styling & Design** | **Tailwind CSS + CSS Variables** | Curated dark/light themes, accessible tokens, smooth micro-interactions |
 | **State & Fetching** | **React Context + Native Fetch** | Lightweight, responsive client-side caching with optimistic UI |
 | **Backend API** | **FastAPI (Python 3.11+)** | High-performance async REST API with Pydantic v2 validation |
-| **Database ORM** | **SQLAlchemy 2.0 + Alembic** | Strictly typed relational schema with 24 tracked migration revisions |
+| **Database ORM** | **SQLAlchemy 2.0 + Alembic** | Strictly typed relational schema with 26 tracked migration revisions |
 | **Database** | **PostgreSQL / SQLite** | SQLite for rapid local development/testing; PostgreSQL for production |
 | **AI Integration** | **Google Gemini API** | Function-calling LLM architecture integrated with deterministic services |
 | **Testing Suite** | **Pytest + Next.js Build Check** | Automated backend tests + frontend compilation and lint |

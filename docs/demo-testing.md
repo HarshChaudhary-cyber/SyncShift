@@ -26,7 +26,11 @@ $env:NEXT_PUBLIC_API_BASE_URL = 'http://127.0.0.1:8000/api/v1'
 npm run dev
 ```
 
-Open `http://localhost:3000/login`. Use email or a student identifier with the correct university selected. Demo credentials use fixed testing passwords (`SyncAdmin2026!`, `SyncTeacher1!2026`, `SyncTeacher2!2026`, `SyncStudent1!2026`, `SyncStudent2!2026`) and are stored in Git-ignored `backend/.demo-credentials.json`. `--date YYYY-MM-DD` sets the seed date; its default is the university-local date in Europe/London. A second seed run updates/preserves data and verifies credentials. `--verify` verifies stored credentials. `python seed_demo.py --reset` removes demo records cleanly without dropping tables.
+Open `http://localhost:3000/login`. Use **Staff / Password** mode with the demo emails/passwords (`SyncAdmin2026!`, `SyncTeacher1!2026`, `SyncTeacher2!2026`, `SyncStudent1!2026`, `SyncStudent2!2026`) or a student enrollment number with the correct university selected. Demo credentials are stored in Git-ignored `backend/.demo-credentials.json`.
+
+To test institution-approved passwordless student onboarding, CSV bulk import, email registration policies, and administrator-approved email changes:
+- Sign in as Administrator (`admin.demo@ssdemo.example`) and open `/university/admissions` (or `/university/settings` for Option A vs Option B email policies).
+- Live Google Sign-In and email magic-link/OTP delivery require configuring `GOOGLE_CLIENT_ID` / `NEXT_PUBLIC_GOOGLE_CLIENT_ID` and `SMTP_*` variables (see `docs/authentication-flow.md` and `docs/oauth-setup.md`). `--date YYYY-MM-DD` sets the seed date; its default is the university-local date in Europe/London. A second seed run updates/preserves data and verifies credentials. `--verify` verifies stored credentials. `python seed_demo.py --reset` removes demo records cleanly without dropping tables.
 
 The dataset configures SyncShift Demo University (SSDEMO), departments, subjects, sections, rooms, terms, published and draft timetables, shared class events, enrollments, teacher assignments, study and preparation tasks, appointments, notifications and preferences. Teacher 1 (Dr. Asha Rao) teaches Arjun's CS sections. Teacher 2 (Dr. Daniel Carter) teaches Math and Computing sections. Meera shares MATH101 with Arjun, but has separate advanced coursework and independent shifts.
 

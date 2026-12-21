@@ -301,9 +301,17 @@ export default function SignupPage() {
         className="auth-card"
       >
         <div className="px-6 pt-6 pb-2">
-          <h1 className="text-2xl font-semibold text-[var(--text-primary)] tracking-tight">Create your account</h1>
+          <h1 className="text-2xl font-semibold text-[var(--text-primary)] tracking-tight">Personal workspace signup</h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1.5">
-            Start with a personal planning workspace. University roles are assigned separately by administrators.
+            University students do not need a password—use{' '}
+            <Link href="/login" className="text-[var(--brand-accent)] font-semibold hover:underline">
+              Continue with Google or Email Code
+            </Link>{' '}
+            once your school approves your email, or{' '}
+            <Link href="/request-access" className="text-[var(--brand-accent)] font-semibold hover:underline">
+              request institutional access
+            </Link>
+            .
           </p>
         </div>
 

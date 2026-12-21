@@ -36,10 +36,16 @@ SENSITIVE_SCOPES = {
     "change_password",
     "delete_account",
     "oauth",
+    "oauth_link",
     "forgot_password",
     "reset_password",
     "verify_email",
     "resend_verification",
+    "passwordless_request",
+    "passwordless_verify",
+    "email_change_request",
+    "email_change_verify",
+    "request_access",
 }
 
 # ---------------------------------------------------------------------------
