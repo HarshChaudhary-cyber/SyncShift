@@ -211,8 +211,9 @@ cd backend
 .venv\Scripts\activate
 pytest --ignore=test_live_docker_scenarios.py --ignore=test_live_image_upload.py
 
-# Run frontend production build (Turbopack + TypeScript validation)
+# Run frontend unit tests & production build (Turbopack + TypeScript validation)
 cd ../app
+npm test
 npm run build
 
 # Run frontend linting
@@ -241,7 +242,7 @@ SyncShift/
 ├── start.bat / start.sh           # One-click multi-service launch scripts
 │
 ├── backend/                       # FastAPI Backend
-│   ├── alembic/                   # Alembic database migrations (24 versions)
+│   ├── alembic/                   # Alembic database migrations (26 versions)
 │   ├── seed_demo_data.py          # Canonical demo dataset seed generator
 │   └── app/
 │       ├── config.py              # Environment configuration & settings

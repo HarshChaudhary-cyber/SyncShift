@@ -101,3 +101,10 @@ REDIS_URL=redis://127.0.0.1:6379/0
 ```
 
 > **Production readiness note:** Live Google Sign-In and outbound email delivery (magic links, OTPs, and email-change verification) require configuring real Google OAuth client credentials and an authenticated SMTP provider in the target environment. Automated tests validate token verification, SMTP failure/unconfigured fail-closed handling, and state transitions using mocked provider responses.
+
+---
+
+## 7. Known Limitations & Follow-Up Maintenance
+
+- **External Provider Verification:** Real Google OAuth login (`GOOGLE_CLIENT_ID` / `NEXT_PUBLIC_GOOGLE_CLIENT_ID`) and real outbound SMTP delivery (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`) remain unverified against external providers in local/CI test environments until deployment credentials are configured. See [OAuth & Email Setup](oauth-setup.md) for required authorized origins (`http://localhost:3000` / deployed origin) and redirect URIs.
+- **`google.generativeai` Deprecation Follow-Up:** The timetable import helper (`backend/app/services/gemini_timetable.py`) currently uses the deprecated `google.generativeai` package. Migrating to `google.genai` is tracked as a separate follow-up change outside authentication scope so AI timetable parsing can be tested independently.
