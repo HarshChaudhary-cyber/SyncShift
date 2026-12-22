@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from typing import Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class CourseBrief(BaseModel):
@@ -56,8 +56,7 @@ class StudyTaskOut(BaseModel):
     hours_done: float = 0.0
     created_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PlanSessionSuggested(BaseModel):

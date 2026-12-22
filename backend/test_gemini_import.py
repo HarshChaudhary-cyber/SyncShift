@@ -10,7 +10,12 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.config import settings
-from app.services.assistant_gemini import gemini_answer_general_question
+from app.services.assistant_gemini import (
+    GeminiTemporaryUnavailableError,
+    call_gemini_with_tools,
+    gemini_answer_general_question,
+)
+from app.services.gemini_timetable import call_gemini_model
 from app.store import get_all_blocks
 from app.dependencies import get_current_user, CurrentUser
 
@@ -88,10 +93,10 @@ def test_gemini_not_configured():
 def test_gemini_successful_answer_is_preserved():
     """A successful Gemini answer should return the model text unchanged."""
     with patch.object(settings, "GEMINI_API_KEY", "test-key"), patch(
-        "google.generativeai.configure"
-    ), patch("google.generativeai.GenerativeModel") as mock_model:
+        "google.genai.Client"
+    ) as mock_client_cls:
         mock_response = type("Resp", (), {"candidates": [type("Cand", (), {"content": type("Content", (), {"parts": [type("Part", (), {"text": "Gemini API connection successful"})()]})})()]})()
-        mock_model.return_value.start_chat.return_value.send_message.return_value = mock_response
+        mock_client_cls.return_value.chats.create.return_value.send_message.return_value = mock_response
 
         result = gemini_answer_general_question("Reply with exactly: Gemini API connection successful", [])
         assert result == "Gemini API connection successful"
@@ -100,9 +105,11 @@ def test_gemini_successful_answer_is_preserved():
 def test_gemini_quota_response_is_sanitized():
     """429 quota errors should be translated into a safe app-level message."""
     with patch.object(settings, "GEMINI_API_KEY", "test-key"), patch(
-        "google.generativeai.GenerativeModel",
-        side_effect=Exception("429 ResourceExhausted: quota exceeded. Please retry in 36 seconds."),
-    ):
+        "google.genai.Client"
+    ) as mock_client_cls:
+        mock_client_cls.return_value.chats.create.side_effect = Exception(
+            "429 ResourceExhausted: quota exceeded. Please retry in 36 seconds."
+        )
         result = gemini_answer_general_question("Hello", [])
         assert "SyncShift AI is temporarily unavailable because the AI service quota has been reached" in result
         assert "429" not in result
@@ -112,9 +119,11 @@ def test_gemini_quota_response_is_sanitized():
 def test_gemini_generic_error_is_sanitized():
     """Other Gemini API failures should not expose raw provider details."""
     with patch.object(settings, "GEMINI_API_KEY", "test-key"), patch(
-        "google.generativeai.GenerativeModel",
-        side_effect=Exception("500 internal server error from upstream"),
-    ):
+        "google.genai.Client"
+    ) as mock_client_cls:
+        mock_client_cls.return_value.chats.create.side_effect = Exception(
+            "500 internal server error from upstream"
+        )
         result = gemini_answer_general_question("Hello", [])
         assert result == "SyncShift AI is temporarily unavailable. Please try again later."
         assert "500" not in result
@@ -125,6 +134,52 @@ def test_gemini_missing_api_key_is_sanitized():
     with patch.object(settings, "GEMINI_API_KEY", None):
         result = gemini_answer_general_question("Hello", [])
         assert result == "SyncShift AI is temporarily unavailable because the AI service is not configured."
+
+
+def test_gemini_timetable_call_gemini_model_uses_google_genai_sdk():
+    """call_gemini_model converts binary dicts and invokes google.genai Client cleanly."""
+    with patch.object(settings, "GEMINI_API_KEY", "test-key"), patch(
+        "google.genai.Client"
+    ) as mock_client_cls:
+        mock_resp = type("Resp", (), {"text": '[{"title":"CS101","day_of_week":0,"start_time":"09:00"}]'})()
+        mock_client_cls.return_value.models.generate_content.return_value = mock_resp
+
+        result = call_gemini_model([{"mime_type": "image/png", "data": b"fake"}, "prompt"])
+        assert "CS101" in result
+        assert mock_client_cls.return_value.models.generate_content.called
+
+
+def test_gemini_tool_calling_roundtrip_without_live_key():
+    """call_gemini_with_tools executes deterministic tools via mocked google.genai Client and fails safely without key."""
+    with patch.object(settings, "GEMINI_API_KEY", None):
+        with pytest.raises(GeminiTemporaryUnavailableError):
+            call_gemini_with_tools("What is my profile?", [], lambda n, a: {})
+
+    with patch.object(settings, "GEMINI_API_KEY", "test-key"), patch(
+        "google.genai.Client"
+    ) as mock_client_cls:
+        fn_call = type("FnCall", (), {"name": "get_my_profile", "args": {}})()
+        first_resp = type("Resp", (), {
+            "candidates": [type("Cand", (), {"content": type("Content", (), {"parts": [type("Part", (), {"function_call": fn_call, "text": None})()]})})()],
+            "text": None,
+        })()
+        second_resp = type("Resp", (), {
+            "candidates": [type("Cand", (), {"content": type("Content", (), {"parts": [type("Part", (), {"function_call": None, "text": "Your weekly work limit is 20h."})()]})})()],
+            "text": "Your weekly work limit is 20h.",
+        })()
+        mock_chat = MagicMock()
+        mock_chat.send_message.side_effect = [first_resp, second_resp]
+        mock_client_cls.return_value.chats.create.return_value = mock_chat
+
+        seen_calls = []
+        text, meta, _ = call_gemini_with_tools(
+            "What is my profile?",
+            [{"role": "user", "content": "Hi"}],
+            lambda name, args: seen_calls.append((name, args)) or {"limit": 20},
+        )
+        assert seen_calls == [("get_my_profile", {})]
+        assert meta[0]["status"] == "success"
+        assert "20h" in text
 
 
 def test_gemini_returns_empty_or_non_timetable():

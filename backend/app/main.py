@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,12 +33,27 @@ from app.routers import (
 from app.services.rate_limiter import close_redis_connection, is_redis_available
 from app.services.reminders import start_reminder_scheduler, stop_reminder_scheduler
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    print("Connected to DB:", settings.DATABASE_URL[:20])
+    check_db_migrated()
+    start_reminder_scheduler()
+    redis_status = "Available" if is_redis_available() else "Unavailable (fallback mode active)"
+    print(f"Distributed Rate Limiter Redis: {redis_status}")
+    try:
+        yield
+    finally:
+        stop_reminder_scheduler()
+        close_redis_connection()
+
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    lifespan=lifespan,
 )
 
 
@@ -76,19 +93,7 @@ def check_db_migrated() -> None:
     print(f"Database schema verified at revision: {current_rev}")
 
 
-@app.on_event("startup")
-def on_startup():
-    print("Connected to DB:", settings.DATABASE_URL[:20])
-    check_db_migrated()
-    start_reminder_scheduler()
-    redis_status = "Available" if is_redis_available() else "Unavailable (fallback mode active)"
-    print(f"Distributed Rate Limiter Redis: {redis_status}")
-
-
-@app.on_event("shutdown")
-def on_shutdown():
-    stop_reminder_scheduler()
-    close_redis_connection()
+# Lifecycle managed via FastAPI lifespan above.
 
 
 
@@ -136,7 +141,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         error_messages.append(f"{loc}: {msg}")
 
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=422,
         content={
             "error": {
                 "code": "validation_error",

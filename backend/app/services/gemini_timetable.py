@@ -130,13 +130,14 @@ def extract_office_doc_text_fallback(content: bytes, ext: str) -> str:
 
 
 def call_gemini_model(parts: list[Any]) -> str:
-    """Call gemini-1.5-flash model with temperature=0."""
+    """Call configured Gemini model with temperature=0 via the google-genai SDK."""
     try:
-        import google.generativeai as genai
+        from google import genai
+        from google.genai import types
     except ImportError:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={"code": "dependency_missing", "message": "google-generativeai is not installed"},
+            detail={"code": "dependency_missing", "message": "google-genai is not installed"},
         )
 
     api_key = settings.GEMINI_API_KEY
@@ -147,8 +148,14 @@ def call_gemini_model(parts: list[Any]) -> str:
         )
 
     try:
-        genai.configure(api_key=api_key)
-        
+        client = genai.Client(api_key=api_key)
+        contents: list[Any] = []
+        for part in parts:
+            if isinstance(part, dict) and "mime_type" in part and "data" in part:
+                contents.append(types.Part.from_bytes(data=part["data"], mime_type=part["mime_type"]))
+            else:
+                contents.append(part)
+
         # Primary working model: current supported Gemini models with fallback rotation.
         global _WORKING_MODEL_NAME
         base_candidates = [
@@ -165,15 +172,23 @@ def call_gemini_model(parts: list[Any]) -> str:
 
         for m_name in candidate_models:
             try:
-                model = genai.GenerativeModel(
-                    model_name=m_name,
-                    generation_config={"temperature": 0},
+                response = client.models.generate_content(
+                    model=m_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(temperature=0),
                 )
-                response = model.generate_content(parts)
-                if not response or not response.text:
+                text = getattr(response, "text", None) or ""
+                if not text and getattr(response, "candidates", None):
+                    chunks = []
+                    for cand in response.candidates:
+                        for part in getattr(getattr(cand, "content", None), "parts", []) or []:
+                            if getattr(part, "text", None):
+                                chunks.append(part.text)
+                    text = "".join(chunks)
+                if not text:
                     return "[]"
                 _WORKING_MODEL_NAME = m_name
-                return response.text
+                return text
             except Exception as candidate_err:
                 err_str = str(candidate_err)
                 is_not_found = "404" in err_str or "not found" in err_str.lower() or "no longer available" in err_str.lower()

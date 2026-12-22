@@ -1,5 +1,5 @@
 import os
-from pydantic import model_validator
+from pydantic import ConfigDict, model_validator
 from pydantic_settings import BaseSettings
 
 DEFAULT_DEV_SECRET = "syncshift-dev-secret-key-32-chars-minimum!!"
@@ -107,9 +107,7 @@ class Settings(BaseSettings):
 
         return self
 
-    class Config:
-        case_sensitive = True
-        env_file = ".env"
+    model_config = ConfigDict(case_sensitive=True, env_file=".env")
 
 
 settings = Settings()

@@ -1,6 +1,6 @@
 from datetime import date, time
 from typing import Literal, Optional, Union
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class BlockBase(BaseModel):
@@ -117,8 +117,7 @@ class BlockOut(BaseModel):
     original_date: Optional[date] = None
     override_id: Optional[int] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ClearTimetableRequest(BaseModel):
