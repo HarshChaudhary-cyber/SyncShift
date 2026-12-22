@@ -1,7 +1,7 @@
 """University-scoped account operations. No private schedule access."""
 import hashlib
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -21,6 +21,11 @@ from app.models.academic_experience import AcademicInvitation, AcademicHistory
 from app.services.academic_access import require_super, history
 
 router = APIRouter(prefix="/academic-admin", tags=["Academic administration"])
+
+
+def _utc_now() -> datetime:
+    """Naive UTC timestamp matching SQLite DateTime columns without deprecated utcnow()."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def student_target(db, institution_id, user_id):
@@ -106,7 +111,7 @@ def ensure_profile(db, m):
 @router.post("/accept")
 def accept(body: AcceptInput, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     invitation = db.query(AcademicInvitation).filter_by(token_hash=hashlib.sha256(body.token.encode()).hexdigest()).with_for_update().first()
-    if not invitation or invitation.accepted_at or invitation.expires_at <= datetime.utcnow() or invitation.email.lower() != user.email.lower():
+    if not invitation or invitation.accepted_at or invitation.expires_at <= _utc_now() or invitation.email.lower() != user.email.lower():
         raise HTTPException(403, "Invalid, expired, used, or incorrectly addressed invitation")
     institution = db.get(Institution, invitation.institution_id)
     if not institution or institution.deleted_at or not institution.is_active:
@@ -116,7 +121,7 @@ def accept(body: AcceptInput, user: CurrentUser = Depends(get_current_user), db:
         raise HTTPException(409, "Membership already exists; an administrator must update it")
     m = InstitutionMembership(user_id=user.user_id, institution_id=institution.id, role=invitation.role, status="active")
     db.add(m); db.flush(); ensure_profile(db, m)
-    invitation.accepted_at = datetime.utcnow()
+    invitation.accepted_at = _utc_now()
     history(db, user.user_id, "invitation_accepted", f"Member {user.user_id}: {m.role}", institution_id=institution.id)
     db.commit()
     return {"data": {"institution_id": institution.id, "role": m.role}}
@@ -143,7 +148,7 @@ def invite(institution_id: int, body: InvitationInput, user: CurrentUser = Depen
     require_super(db, user.user_id, institution_id)
     token = secrets.token_urlsafe(32)
     db.add(AcademicInvitation(institution_id=institution_id, email=str(body.email).lower(), role=body.role,
-        token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=datetime.utcnow()+timedelta(days=7)))
+        token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=_utc_now()+timedelta(days=7)))
     history(db, user.user_id, "invitation_created", f"{body.email}: {body.role}", institution_id=institution_id)
     db.commit()
     return {"data": {"token": token, "expires_in_days": 7}}
@@ -234,13 +239,13 @@ def assign(institution_id: int, body: AssignmentInput, user: CurrentUser = Depen
             row = SectionEnrollment(institution_id=institution_id, student_id=m.user_id, student_profile_id=profile.id, section_id=section.id)
             db.add(row)
         row.status = "active" if body.active else "dropped"
-        row.dropped_at = None if body.active else datetime.utcnow()
+        row.dropped_at = None if body.active else _utc_now()
     elif m.role in ("professor", "faculty"):
         row = db.query(SectionFacultyAssignment).filter_by(faculty_id=profile.id, section_id=section.id).first()
         if not row:
             row = SectionFacultyAssignment(institution_id=institution_id, faculty_id=profile.id, section_id=section.id, role="instructor")
             db.add(row)
-        row.deleted_at = None if body.active else datetime.utcnow()
+        row.deleted_at = None if body.active else _utc_now()
     else:
         raise HTTPException(422, "Assign a student or professor")
     history(db, user.user_id, "assignment_changed", f"User {m.user_id}, section {section.id}, active={body.active}", institution_id=institution_id)

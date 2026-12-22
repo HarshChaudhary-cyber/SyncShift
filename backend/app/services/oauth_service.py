@@ -68,16 +68,26 @@ async def verify_google_id_token(id_token: str) -> dict:
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail={"code": "invalid_token", "message": "Invalid Google token"},
             )
-        parts = id_token.split(":", 4)
-        sub = parts[1] if len(parts) > 1 else "mock_google_user_123"
-        email = parts[2] if len(parts) > 2 else f"{sub}@gmail.com"
-        name = parts[3] if len(parts) > 3 else "Mock Google User"
-        picture = parts[4] if len(parts) > 4 else "https://lh3.googleusercontent.com/a/mock"
+        if id_token.startswith("mock_google_hd_"):
+            parts = id_token.split(":", 5)
+            sub = parts[1] if len(parts) > 1 else "mock_google_user_123"
+            email = parts[2] if len(parts) > 2 else f"{sub}@gmail.com"
+            hosted_domain = parts[3].strip().lower() if len(parts) > 3 and parts[3].strip() else None
+            name = parts[4] if len(parts) > 4 else "Mock Google User"
+            picture = parts[5] if len(parts) > 5 else "https://lh3.googleusercontent.com/a/mock"
+        else:
+            parts = id_token.split(":", 4)
+            sub = parts[1] if len(parts) > 1 else "mock_google_user_123"
+            email = parts[2] if len(parts) > 2 else f"{sub}@gmail.com"
+            name = parts[3] if len(parts) > 3 else "Mock Google User"
+            picture = parts[4] if len(parts) > 4 else "https://lh3.googleusercontent.com/a/mock"
+            hosted_domain = None
         return {
             "google_id": sub,
             "email": email.lower(),
             "display_name": name,
             "avatar_url": picture,
+            "hosted_domain": hosted_domain,
         }
 
     if not settings.GOOGLE_CLIENT_ID:
@@ -164,11 +174,13 @@ async def verify_google_id_token(id_token: str) -> dict:
             detail={"code": "email_missing", "message": "No email address found in Google token"},
         )
 
+    hosted_domain = claims.get("hd")
     return {
         "google_id": str(claims["sub"]),
         "email": str(email).lower(),
         "display_name": claims.get("name") or str(email).split("@")[0],
         "avatar_url": claims.get("picture"),
+        "hosted_domain": str(hosted_domain).strip().lower() if hosted_domain else None,
     }
 
 

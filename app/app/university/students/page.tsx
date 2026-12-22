@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { useUniversity } from '../layout';
 import { api, InstitutionMembership } from '@/lib/api';
 import { showErrorToast, showSuccessToast } from '@/lib/toast';
@@ -70,12 +71,20 @@ export default function UniversityStudentsPage() {
           </p>
         </div>
         {isAdmin && (
-          <button
-            onClick={() => setModalOpen(true)}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition cursor-pointer shadow-md shadow-emerald-950/20 self-start sm:self-auto"
-          >
-            + Enroll Student
-          </button>
+          <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+            <Link
+              href="/university/admissions"
+              className="px-4 py-2 bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-[var(--text-primary)] rounded-xl text-xs font-semibold transition"
+            >
+              Approved Roster &amp; CSV Import
+            </Link>
+            <button
+              onClick={() => setModalOpen(true)}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition cursor-pointer shadow-md shadow-emerald-950/20"
+            >
+              + Enroll Student
+            </button>
+          </div>
         )}
       </div>
 

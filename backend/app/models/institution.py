@@ -24,6 +24,12 @@ class Institution(Base):
     country = Column(String(100), nullable=True)
     timezone = Column(String(64), nullable=False, default="Europe/London")
     email_domain = Column(String(255), nullable=True)
+    email_registration_policy = Column(
+        String(64),
+        nullable=False,
+        default="approved_emails",
+        server_default="approved_emails",
+    )  # 'approved_emails' | 'institutional_domain_only'
     is_active = Column(Boolean, default=True, nullable=False)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

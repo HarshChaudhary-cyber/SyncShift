@@ -1,7 +1,7 @@
 import hashlib
 import json
 import secrets
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
@@ -14,6 +14,11 @@ from app.services.rate_limiter import rate_limit
 from app.services.academic_access import course_allowed, membership, tenant, require_super, history
 
 router = APIRouter(prefix="/classes", tags=["Classes"])
+
+
+def _utc_now() -> datetime:
+    """Naive UTC timestamp matching SQLite DateTime columns without deprecated utcnow()."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class StrictBody(BaseModel):
@@ -111,7 +116,7 @@ def join_class(body: JoinInput, user: CurrentUser = Depends(get_current_user), d
 def accept_invitation(body: AcceptInput, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db),
         _limit=Depends(rate_limit(10, 60, "class_invitation"))):
     invitation = db.query(ClassInvitation).filter_by(token_hash=hashlib.sha256(body.token.encode()).hexdigest()).with_for_update().first()
-    if not invitation or invitation.accepted_at or invitation.expires_at < datetime.utcnow() or invitation.email.lower() != user.email.lower():
+    if not invitation or invitation.accepted_at or invitation.expires_at < _utc_now() or invitation.email.lower() != user.email.lower():
         raise HTTPException(403, "Invitation is invalid, expired, already used, or addressed to another account")
     workspace = db.get(ClassWorkspace, invitation.class_id)
     if not workspace_available(db, workspace):
@@ -130,7 +135,7 @@ def accept_invitation(body: AcceptInput, user: CurrentUser = Depends(get_current
         member.role = role
     else:
         db.add(ClassMember(class_id=workspace.id, user_id=user.user_id, role=role))
-    invitation.accepted_at = datetime.utcnow()
+    invitation.accepted_at = _utc_now()
     db.commit()
     return {"data": class_out(workspace, role)}
 
@@ -163,7 +168,7 @@ def invite(class_id: int, body: InviteInput, user: CurrentUser = Depends(get_cur
         require_super(db, user.user_id, tenant(db, workspace))
     token = secrets.token_urlsafe(32)
     db.add(ClassInvitation(class_id=class_id, email=str(body.email).lower(), role=body.role,
-        token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=datetime.utcnow()+timedelta(days=7)))
+        token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=_utc_now()+timedelta(days=7)))
     db.commit()
     return {"data": {"token": token, "role": body.role, "email": body.email, "expires_in_days": 7}}
 

@@ -19,6 +19,7 @@ from app.routers.students import router as students_router
 from app.routers.timetables import router as timetables_router
 from app.routers.student_planning import router as student_planning_router
 from app.routers.university_analytics import router as university_analytics_router
+from app.routers.institution_auth_admin import router as institution_auth_admin_router
 
 __all__ = [
     "auth_router",
@@ -42,5 +43,6 @@ __all__ = [
     "timetables_router",
     "student_planning_router",
     "university_analytics_router",
+    "institution_auth_admin_router",
 ]
 

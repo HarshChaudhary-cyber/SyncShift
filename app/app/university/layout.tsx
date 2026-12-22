@@ -58,6 +58,7 @@ const universityNavItems: SidebarNavItem[] = [
   { label: 'Sections', href: '/university/sections', icon: <ClipboardDocumentListIcon className="w-5 h-5" aria-hidden="true" /> },
   { label: 'Faculty', href: '/university/faculty', icon: <AcademicCapIcon className="w-5 h-5" aria-hidden="true" /> },
   { label: 'Students', href: '/university/students', icon: <UsersIcon className="w-5 h-5" aria-hidden="true" /> },
+  { label: 'Admissions & CSV', href: '/university/admissions', icon: <BoltIcon className="w-5 h-5" aria-hidden="true" />, adminOnly: true },
   { label: 'Rooms', href: '/university/rooms', icon: <BuildingOfficeIcon className="w-5 h-5" aria-hidden="true" />, adminOnly: true },
   { label: 'Departments', href: '/university/departments', icon: <BuildingOffice2Icon className="w-5 h-5" aria-hidden="true" />, adminOnly: true },
   { label: 'Academic Terms', href: '/university/terms', icon: <CalendarDaysIcon className="w-5 h-5" aria-hidden="true" />, adminOnly: true },

@@ -43,15 +43,16 @@ def create_test_institution(admin_token: str, name_prefix: str = "Plan Univ") ->
 
 def create_test_term(admin_token: str, inst_id: int) -> int:
     headers = {"Authorization": f"Bearer {admin_token}"}
+    today_d = date.today()
     resp = client.post(
         f"/api/v1/institutions/{inst_id}/terms",
         headers=headers,
         json={
-            "name": "Fall 2026",
-            "academic_year": "2026-2027",
+            "name": "Active Test Term",
+            "academic_year": f"{today_d.year}-{today_d.year + 1}",
             "term_type": "semester",
-            "start_date": "2026-09-01",
-            "end_date": "2026-12-20",
+            "start_date": (today_d - timedelta(days=30)).isoformat(),
+            "end_date": (today_d + timedelta(days=90)).isoformat(),
             "status": "active",
         },
     )

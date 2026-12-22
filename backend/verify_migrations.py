@@ -32,7 +32,8 @@ from app.models.time_block import TimeBlock
 with SessionLocal() as db:
     db.execute(text("INSERT INTO users (email, name) VALUES ('legacy@example.test', 'Existing learner')"))
     user = SimpleNamespace(id=db.execute(text('SELECT last_insert_rowid()')).scalar())
-    institution = Institution(name='Existing university', code='OLD'); db.add(institution); db.flush()
+    db.execute(text("INSERT INTO institutions (name, code, timezone, is_active) VALUES ('Existing university', 'OLD', 'Europe/London', 1)"))
+    institution = SimpleNamespace(id=db.execute(text('SELECT last_insert_rowid()')).scalar())
     department = Department(institution_id=institution.id,name='Design',code='DES'); db.add(department); db.flush()
     term = AcademicTerm(institution_id=institution.id,name='Fall',academic_year='2026-2027',start_date=date(2026,9,1),end_date=date(2026,12,31)); db.add(term); db.flush()
     course = AcademicCourse(institution_id=institution.id,department_id=department.id,code='DES1',name='Design'); db.add(course); db.flush()
@@ -65,13 +66,15 @@ from app.database import engine
 from sqlalchemy import text
 import json, os
 with engine.connect() as connection:
-    assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0025"
+    assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0026"
     with open(os.environ['MIGRATION_COUNTS_PATH']) as f: counts = json.load(f)
     for table, count in counts.items():
         assert connection.execute(text('SELECT COUNT(*) FROM '+table)).scalar() == count
     assert connection.execute(text('SELECT COUNT(*) FROM class_workspaces')).scalar() == counts['academic_sections']
     legacy_verified = connection.execute(text("SELECT email_verified FROM users WHERE email = 'legacy@example.test'")).scalar()
     assert bool(legacy_verified) is True
+    inst_policy = connection.execute(text("SELECT email_registration_policy FROM institutions WHERE code = 'OLD'")).scalar()
+    assert inst_policy == "approved_emails"
 
 from app.routers import auth as auth_router
 delivered_tokens = []

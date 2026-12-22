@@ -1,7 +1,6 @@
-# Google and Microsoft sign-in setup
+# Google, Passwordless Email & Microsoft Sign-In Setup
 
-The OAuth buttons activate only when their public client IDs are configured.
-Email and password sign-in remains available without OAuth configuration.
+Google Sign-In (`Continue with Google`) is the primary authentication method on `/login` once configured. Email verification fallback (magic link + 6-digit OTP) requires SMTP delivery settings, and legacy password sign-in remains available for staff, professor, and demo accounts. See [Authentication Flow](authentication-flow.md) for the complete institution-approved student registration and email-change architecture.
 
 ## Local configuration
 
@@ -10,6 +9,7 @@ Add the public IDs to the ignored local environment files:
 `app/.env.local`:
 
 ```dotenv
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-web-client-id
 NEXT_PUBLIC_MICROSOFT_CLIENT_ID=your-microsoft-application-client-id
 NEXT_PUBLIC_MICROSOFT_TENANT_ID=common
@@ -23,12 +23,22 @@ MICROSOFT_CLIENT_ID=your-microsoft-application-client-id
 MICROSOFT_TENANT_ID=common
 ALLOWED_ORIGINS=http://localhost:3000
 RATE_LIMIT_ENABLED=false
+
+# Required for passwordless email fallback, signup verification, and email-change verification
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=smtp-user
+SMTP_PASS=smtp-password
+SMTP_FROM=notifications@syncshift.app
+PASSWORD_RESET_PUBLIC_URL=http://localhost:3000
+EMAIL_VERIFICATION_PUBLIC_URL=http://localhost:3000
 ```
 
 Use the **same** Google ID in both files and the same Microsoft ID in both
 files. Restart both development servers after changing environment files.
 The rate limit setting above is for local development without Redis; keep
 rate limiting enabled with a reachable Redis service in production.
+Without real `GOOGLE_CLIENT_ID` and SMTP credentials, live Google OAuth and outbound email delivery will not run against external providers (the API returns explicit configuration errors rather than faking success).
 
 ## Provider registrations
 

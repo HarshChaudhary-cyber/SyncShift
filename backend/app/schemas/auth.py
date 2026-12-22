@@ -57,17 +57,23 @@ class PublicInstitutionOut(BaseModel):
 
 class OAuthGoogleRequest(BaseModel):
     id_token: str
+    institution_id: Optional[int] = None
+    institution_code: Optional[str] = None
+    require_institution: bool = False
     captcha_token: Optional[str] = None
 
 
 class OAuthMicrosoftRequest(BaseModel):
     id_token: str
     nonce: Optional[str] = None
+    institution_id: Optional[int] = None
+    institution_code: Optional[str] = None
+    require_institution: bool = False
     captcha_token: Optional[str] = None
 
 
 class AuthResponseData(BaseModel):
-    user_id: int
+    user_id: Optional[int] = None
     email: str
     token: Optional[str] = None
     timezone: Optional[str] = None
@@ -78,12 +84,16 @@ class AuthResponseData(BaseModel):
     email_verified: bool = True
     verification_required: bool = False
     verification_email_sent: bool = False
+    requires_institution_selection: bool = False
+    selection_token: Optional[str] = None
+    institutions: Optional[list[PublicInstitutionOut]] = None
     message: Optional[str] = None
 
 
 class UserProfileData(BaseModel):
     user_id: int
     email: str
+    email_verified: bool = True
     timezone: Optional[str] = None
     weekly_work_hour_limit: float
     display_name: Optional[str] = None
@@ -104,7 +114,9 @@ class UserProfileData(BaseModel):
     has_password: bool = False
     created_at: Optional[datetime] = None
     institution_id: Optional[int] = None
+    institution_name: Optional[str] = None
     institution_role: Optional[str] = None  # 'student' | 'faculty' | 'professor' | 'admin' | 'super_admin'
+    email_registration_policy: Optional[str] = None
 
 
 class UserProfileUpdate(BaseModel):

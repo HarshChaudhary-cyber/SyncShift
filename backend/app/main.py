@@ -26,6 +26,7 @@ from app.routers import (
     timetables_router,
     student_planning_router,
     university_analytics_router,
+    institution_auth_admin_router,
 )
 from app.services.rate_limiter import close_redis_connection, is_redis_available
 from app.services.reminders import start_reminder_scheduler, stop_reminder_scheduler
@@ -39,7 +40,7 @@ app = FastAPI(
 )
 
 
-EXPECTED_ALEMBIC_HEAD = "0025"
+EXPECTED_ALEMBIC_HEAD = "0026"
 
 
 def check_db_migrated() -> None:
@@ -251,6 +252,7 @@ app.include_router(audit_logs_router, prefix=settings.API_V1_STR)
 app.include_router(privacy_router, prefix=settings.API_V1_STR)
 app.include_router(assistant_router, prefix=settings.API_V1_STR)
 app.include_router(institutions_router, prefix=settings.API_V1_STR)
+app.include_router(institution_auth_admin_router, prefix=settings.API_V1_STR)
 app.include_router(students_router, prefix=settings.API_V1_STR)
 app.include_router(timetables_router, prefix=settings.API_V1_STR)
 app.include_router(student_planning_router, prefix=settings.API_V1_STR)
