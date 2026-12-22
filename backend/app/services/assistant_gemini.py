@@ -525,41 +525,42 @@ def call_gemini_with_tools(
     bound in tool_executor by the calling layer from the authenticated session.
     """
     try:
-        import google.generativeai as genai
+        from google import genai
+        from google.genai import types
     except ImportError:
-        raise RuntimeError("google-generativeai not installed")
+        raise RuntimeError("google-genai not installed")
 
     api_key = settings.GEMINI_API_KEY
     if not api_key:
         raise GeminiTemporaryUnavailableError(MISSING_CONFIG_MESSAGE)
 
-    genai.configure(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=5000))
 
     system_prompt = build_system_prompt(role=role, user_name=user_name)
 
     # Convert tool schemas to Gemini FunctionDeclaration format
-    try:
-        from google.generativeai.types import FunctionDeclaration, Tool
-        gemini_tools = [
-            Tool(function_declarations=[
-                FunctionDeclaration(
-                    name=t["name"],
-                    description=t["description"],
-                    parameters=t["parameters"],
-                )
-                for t in SYNCSHIFT_TOOLS_SCHEMA
-            ])
-        ]
-    except ImportError:
-        # Older SDK: use dict format
-        gemini_tools = [{"function_declarations": SYNCSHIFT_TOOLS_SCHEMA}]
+    gemini_tools = [
+        types.Tool(function_declarations=[
+            types.FunctionDeclaration(
+                name=t["name"],
+                description=t["description"],
+                parameters_json_schema=t["parameters"],
+            )
+            for t in SYNCSHIFT_TOOLS_SCHEMA
+        ])
+    ]
 
     # Build message history
     history = []
     for h in conversation_history[-8:]:  # last 8 messages for context
         role_map = {"user": "user", "assistant": "model"}
         g_role = role_map.get(h.get("role", "user"), "user")
-        history.append({"role": g_role, "parts": [h.get("content", "")]})
+        history.append(
+            types.Content(
+                role=g_role,
+                parts=[types.Part.from_text(text=h.get("content", ""))],
+            )
+        )
 
     # Try model candidates in supported order for the current Google AI API.
     model_candidates = [
@@ -573,24 +574,26 @@ def call_gemini_with_tools(
 
     for model_name in model_candidates:
         try:
-            model = genai.GenerativeModel(
-                model_name=model_name,
-                system_instruction=system_prompt,
-                tools=gemini_tools,
-                generation_config={"temperature": 0.1, "max_output_tokens": 2048},
+            chat = client.chats.create(
+                model=model_name,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_prompt,
+                    tools=gemini_tools,
+                    temperature=0.1,
+                    max_output_tokens=2048,
+                ),
+                history=history,
             )
-
-            chat = model.start_chat(history=history)
-            response = chat.send_message(message, request_options={"timeout": 5.0})
+            response = chat.send_message(message)
 
             # Agentic loop: handle up to max_tool_calls function calls
             call_count = 0
             while call_count < max_tool_calls:
                 # Check if Gemini wants to call a tool
                 fn_call = None
-                for candidate in response.candidates:
-                    for part in candidate.content.parts:
-                        if hasattr(part, "function_call") and part.function_call:
+                for candidate in getattr(response, "candidates", None) or []:
+                    for part in getattr(getattr(candidate, "content", None), "parts", []) or []:
+                        if getattr(part, "function_call", None):
                             fn_call = part.function_call
                             break
                     if fn_call:
@@ -600,7 +603,7 @@ def call_gemini_with_tools(
                     break  # No more tool calls, get final text
 
                 tool_name = fn_call.name
-                # Convert MapComposite to plain dict safely
+                # Convert args safely to plain dict
                 try:
                     raw_args = dict(fn_call.args) if fn_call.args else {}
                     tool_args = {k: (int(v) if isinstance(v, float) and v == int(v) else v) for k, v in raw_args.items()}
@@ -622,29 +625,23 @@ def call_gemini_with_tools(
                     tool_calls_meta[-1]["status"] = "error"
 
                 # Feed result back to Gemini
-                try:
-                    from google.generativeai.types import FunctionResponse
-                    fn_response_part = FunctionResponse(
-                        name=tool_name,
-                        response={"result": json.dumps(tool_result, default=str)},
-                    )
-                except ImportError:
-                    fn_response_part = {
-                        "function_response": {
-                            "name": tool_name,
-                            "response": {"result": json.dumps(tool_result, default=str)},
-                        }
-                    }
+                fn_response_part = types.Part.from_function_response(
+                    name=tool_name,
+                    response={"result": json.dumps(tool_result, default=str)},
+                )
 
-                response = chat.send_message(fn_response_part, request_options={"timeout": 5.0})
+                response = chat.send_message(fn_response_part)
                 call_count += 1
 
             # Extract final text response
             final_text = ""
-            for candidate in response.candidates:
-                for part in candidate.content.parts:
-                    if hasattr(part, "text") and part.text:
+            for candidate in getattr(response, "candidates", None) or []:
+                for part in getattr(getattr(candidate, "content", None), "parts", []) or []:
+                    if getattr(part, "text", None):
                         final_text += part.text
+
+            if not final_text and getattr(response, "text", None):
+                final_text = response.text
 
             if not final_text:
                 final_text = "I've processed your request. Is there anything else I can help you with?"
@@ -687,7 +684,8 @@ def gemini_answer_general_question(
     No tools involved — purely conversational.
     """
     try:
-        import google.generativeai as genai
+        from google import genai
+        from google.genai import types
     except ImportError:
         return "I can answer general questions when the AI service is configured."
 
@@ -695,7 +693,7 @@ def gemini_answer_general_question(
     if not api_key:
         return MISSING_CONFIG_MESSAGE
 
-    genai.configure(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=5000))
 
     system = (
         "You are SyncShift Assistant, a helpful AI for university students. "
@@ -708,23 +706,33 @@ def gemini_answer_general_question(
     for h in conversation_history[-4:]:
         role_map = {"user": "user", "assistant": "model"}
         g_role = role_map.get(h.get("role", "user"), "user")
-        history.append({"role": g_role, "parts": [h.get("content", "")]})
+        history.append(
+            types.Content(
+                role=g_role,
+                parts=[types.Part.from_text(text=h.get("content", ""))],
+            )
+        )
 
     model_candidates = list(dict.fromkeys([settings.GEMINI_MODEL, "gemini-flash-lite-latest"]))
     for model_name in model_candidates:
         try:
-            model = genai.GenerativeModel(
-                model_name=model_name,
-                system_instruction=system,
-                generation_config={"temperature": 0.5, "max_output_tokens": 512},
+            chat = client.chats.create(
+                model=model_name,
+                config=types.GenerateContentConfig(
+                    system_instruction=system,
+                    temperature=0.5,
+                    max_output_tokens=512,
+                ),
+                history=history,
             )
-            chat = model.start_chat(history=history)
-            response = chat.send_message(message, request_options={"timeout": 5.0})
+            response = chat.send_message(message)
             text = ""
-            for candidate in response.candidates:
-                for part in candidate.content.parts:
-                    if hasattr(part, "text") and part.text:
+            for candidate in getattr(response, "candidates", None) or []:
+                for part in getattr(getattr(candidate, "content", None), "parts", []) or []:
+                    if getattr(part, "text", None):
                         text += part.text
+            if not text and getattr(response, "text", None):
+                text = response.text
             if text:
                 return text
         except Exception as exc:

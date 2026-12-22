@@ -58,7 +58,7 @@ SyncShift connects both sides inside one multi-tenant workspace:
 ### Feature Maturity Distinction
 - **Implemented & Automated-Test Covered:** Core student/university portals, passwordless student authentication flows, CSV roster import, email-change approvals, RBAC/multi-tenant boundaries, smart planner, impact analysis, and differential timetable notifications.
 - **Requires External Configuration / Not Live-Verified in CI:** Live Google OAuth sign-in, live Microsoft Entra OAuth sign-in, live outbound SMTP email delivery, live Gemini AI calls, and live Web Push notification delivery.
-- **Planned / Follow-Up:** Automated external SIS/ERP roster sync, migration from deprecated `google.generativeai` to `google.genai`, reconciliation of remaining `alembic check` schema metadata diffs, and formal production security sign-off.
+- **Planned / Follow-Up:** Automated external SIS/ERP roster sync, reconciliation of remaining `alembic check` schema metadata diffs, and formal production security sign-off.
 
 ---
 
@@ -113,7 +113,7 @@ Verified directly against [app/package.json](app/package.json), [backend/require
 - **Frontend:** Next.js `16.3.4` (App Router, Turbopack), React `19.2.8`, TypeScript `5`, Tailwind CSS `4`, `@react-oauth/google`, `@dnd-kit/core`, `framer-motion`, `date-fns`, `react-datepicker`, `react-hook-form`, `@heroicons/react`
 - **Backend:** Python (`3.11`–`3.13`), FastAPI (`>=0.115.0`), Uvicorn, Pydantic v2 & `pydantic-settings`, SQLAlchemy `2.0`, Alembic (`26` versioned migrations), `psycopg2-binary` (PostgreSQL) / SQLite
 - **Authentication & Security:** `authlib`, `python-jose`, `pyjwt`, `passlib[bcrypt]`, `bcrypt`, distributed rate limiting via `redis` (`Redis 7` in CI/Docker)
-- **Timetable Parsing, AI & Notifications:** `google-generativeai`, `icalendar`, `pdfplumber`, `python-docx`, `python-pptx`, `pytesseract` (Tesseract OCR), `Pillow`, `openpyxl`, `xlrd`, `pywebpush`, `apscheduler`
+- **Timetable Parsing, AI & Notifications:** `google-genai` (migrated from deprecated `google-generativeai`), `icalendar`, `pdfplumber`, `python-docx`, `python-pptx`, `pytesseract` (Tesseract OCR), `Pillow`, `openpyxl`, `xlrd`, `pywebpush`, `apscheduler`
 - **Testing & Tooling:** `pytest` + `httpx` (backend), Node.js built-in test runner (`node --test`) + ESLint `9` + Next.js production build (frontend), Docker & Docker Compose (`compose.yaml`, `compose.distributed.yaml`)
 
 ---
@@ -382,9 +382,8 @@ The following synthetic credentials are intentionally configured solely for loca
 
 - **Evaluation/Development Stage:** SyncShift has not been approved by or deployed for a production university. Automated tests do not substitute for an independent security audit, load testing, operational runbooks, backup/restore drills, or institutional data-privacy sign-off.
 - **Unverified Live External Providers:** Real Google OAuth login, Microsoft OAuth login, outbound SMTP email delivery, Gemini API timetable extraction, and Web Push delivery require external provider accounts/credentials not present in CI.
-- **Schema Metadata Parity:** `alembic upgrade head` (`0001`–`0026`) passes cleanly on fresh SQLite databases, but as recorded in [docs/university-readiness-review.md](docs/university-readiness-review.md), some index/type/foreign-key differences between historical migrations and SQLAlchemy metadata remain to be reconciled before production PostgreSQL rollout.
-- **Deprecated AI SDK:** `backend/app/services/gemini_timetable.py` currently imports `google.generativeai`, which emits a deprecation `FutureWarning` in tests and should be migrated to `google.genai`.
-- **Lint & Dependency Hygiene:** `npm run lint` passes with `0` errors alongside pre-existing `@typescript-eslint` / `react-hooks` warnings, and production deployment requires enabling `ENV=production`, HTTPS, Redis-backed rate limiting, unique high-entropy secrets, and managed database backups.
+- **Schema Metadata Parity:** `alembic upgrade head` (`0001`–`0026`) passes cleanly on fresh SQLite databases, but as recorded in [docs/university-readiness-review.md](docs/university-readiness-review.md) and [docs/production-readiness-checklist.md](docs/production-readiness-checklist.md), some index/type/foreign-key metadata differences between historical migrations and SQLAlchemy models (`alembic check`) remain to be reconciled in a dedicated PostgreSQL migration before rollout.
+- **Lint & Dependency Hygiene:** `npm run lint` passes with `0` errors alongside pre-existing ESLint warnings (`171` total warnings across the app), and production deployment requires completing the controls in [docs/production-readiness-checklist.md](docs/production-readiness-checklist.md).
 
 ---
 
@@ -395,14 +394,14 @@ The following synthetic credentials are intentionally configured solely for loca
 - Student unified calendar, shift tracking, travel buffers, conflict detection, and Smart Planner
 - Timetable versioning, pre-publication impact analysis, differential notifications, and institutional analytics
 - Institution-approved passwordless authentication (`Continue with Google` + email OTP/magic-link fallback), Option A/B email policies, CSV student roster import, and administrator-approved email changes
+- Migrated Gemini timetable extraction and assistant tool calling to the supported `google-genai` SDK
 - GitHub Actions CI covering fresh migrations, backend `pytest` + Redis 7, and frontend tests, ESLint, and production build
 
 ### In Progress
 - Live staging verification of external Google Cloud OAuth and authenticated SMTP email delivery with real credentials
-- Incremental cleanup of remaining ESLint warnings and Python library deprecation warnings (`Starlette`/`Pydantic`/`authlib`)
+- Incremental cleanup of remaining ESLint warnings and third-party Python deprecation warnings (`Starlette`/`authlib`)
 
 ### Planned
-- Migration from `google.generativeai` to the supported `google.genai` SDK
 - Reconciliation migration for remaining SQLAlchemy/Alembic metadata diffs (`alembic check`) and PostgreSQL staging rehearsal
 - Student Information System (SIS) / registrar sync adapters and formal institutional security/accessibility review
 
@@ -436,4 +435,5 @@ No `LICENSE` file is currently present in this repository. All rights remain res
   - [Authentication & Approved Registration Architecture](docs/authentication-flow.md)
   - [OAuth & SMTP Provider Setup](docs/oauth-setup.md)
   - [Local Demo & Testing Guide](docs/demo-testing.md)
+  - [Production-Readiness Checklist & Real-Provider Test Plan](docs/production-readiness-checklist.md)
   - [University Readiness Review](docs/university-readiness-review.md)

@@ -91,8 +91,8 @@ class AvailableSectionOut(BaseModel):
 class StudentAvailabilityItem(BaseModel):
     id: Optional[int] = None
     day_of_week: int = Field(..., ge=0, le=6, description="0=Sunday, 1=Monday ... 6=Saturday")
-    start_time: str = Field(..., example="09:00:00")
-    end_time: str = Field(..., example="17:00:00")
+    start_time: str = Field(..., json_schema_extra={"example": "09:00:00"})
+    end_time: str = Field(..., json_schema_extra={"example": "17:00:00"})
     is_available: bool = True
     title: Optional[str] = None
 
@@ -119,10 +119,10 @@ class StudentAvailabilityPayload(BaseModel):
 # ── Student Constraint Schemas ───────────────────────────────────────────────
 
 class StudentConstraintCreate(BaseModel):
-    constraint_type: str = Field(..., example="earliest_start", description="earliest_start, latest_end, max_hours_per_day, max_consecutive_hours, day_off, protect_work_shifts, custom")
+    constraint_type: str = Field(..., json_schema_extra={"example": "earliest_start"}, description="earliest_start, latest_end, max_hours_per_day, max_consecutive_hours, day_off, protect_work_shifts, custom")
     is_hard: bool = True
     day_of_week: Optional[int] = Field(None, ge=0, le=6)
-    time_value: Optional[str] = Field(None, example="18:00:00")
+    time_value: Optional[str] = Field(None, json_schema_extra={"example": "18:00:00"})
     int_value: Optional[int] = None
     description: Optional[str] = None
     is_active: bool = True
@@ -158,11 +158,11 @@ class StudentConstraintOut(BaseModel):
 # ── Student Preference Schemas ───────────────────────────────────────────────
 
 class StudentPreferencePayload(BaseModel):
-    preferred_time_of_day: Optional[str] = Field("any", example="morning")
-    schedule_density: Optional[str] = Field("balanced", example="compact")
+    preferred_time_of_day: Optional[str] = Field("any", json_schema_extra={"example": "morning"})
+    schedule_density: Optional[str] = Field("balanced", json_schema_extra={"example": "compact"})
     preferred_break_duration_minutes: Optional[int] = Field(30, ge=0, le=240)
     max_campus_days_per_week: Optional[int] = Field(None, ge=1, le=7)
-    preferred_days_off: Optional[str] = Field(None, example="0,5")
+    preferred_days_off: Optional[str] = Field(None, json_schema_extra={"example": "0,5"})
     work_study_balance_weight: Optional[int] = Field(3, ge=1, le=5)
 
 
