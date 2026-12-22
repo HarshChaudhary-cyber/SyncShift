@@ -1968,23 +1968,25 @@ export interface SectionEnrollmentCreatePayload {
 }
 
 export interface AvailableSection {
-  id: number;
-  institution_id: number;
+  section_id: number;
+  section_code: string;
   course_id: number;
   course_code: string;
   course_name: string;
   credits: number;
+  level?: string | null;
+  department_id: number;
+  department_name?: string | null;
   academic_term_id: number;
-  term_name?: string | null;
-  section_code: string;
+  term_name: string;
   capacity: number;
   enrolled_count: number;
   remaining_seats: number;
-  is_full: boolean;
+  is_full?: boolean;
   status: string;
   description?: string | null;
-  instructors: { faculty_name?: string | null; role?: string }[];
-  is_enrolled: boolean;
+  instructors: string[];
+  is_enrolled_by_me: boolean;
 }
 
 export interface StudentAvailabilitySlot {

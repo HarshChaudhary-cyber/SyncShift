@@ -470,14 +470,14 @@ export default function StudentAcademicsPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {availableSections.map((sec) => {
-                const isEnrolled = sec.is_enrolled;
-                const isFull = sec.is_full || sec.remaining_seats <= 0;
+                const isEnrolled = sec.is_enrolled_by_me;
+                const isFull = Boolean(sec.is_full) || sec.remaining_seats <= 0;
                 const capacityPct = Math.min(100, Math.round((sec.enrolled_count / (sec.capacity || 1)) * 100));
 
                 return (
                   <div
-                    key={sec.id}
-                    className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-5 shadow-sm hover:border-indigo-500/30 transition flex flex-col justify-between"
+                    key={sec.section_id}
+                    className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-5 shadow-sm hover:border-[var(--accent-primary)]/40 transition flex flex-col justify-between"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
@@ -511,7 +511,7 @@ export default function StudentAcademicsPage() {
                         {sec.instructors && sec.instructors.length > 0 && (
                           <div>
                             Instructor:{' '}
-                            {sec.instructors.map((i) => i.faculty_name).filter(Boolean).join(', ') || 'TBA'}
+                            {sec.instructors.filter(Boolean).join(', ') || 'TBA'}
                           </div>
                         )}
                       </div>
@@ -559,15 +559,15 @@ export default function StudentAcademicsPage() {
                         </button>
                       ) : (
                         <button
-                          onClick={() => handleEnroll(sec.id)}
-                          disabled={isFull || enrollingSectionId === sec.id}
+                          onClick={() => handleEnroll(sec.section_id)}
+                          disabled={isFull || enrollingSectionId === sec.section_id}
                           className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                             isFull
-                              ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                              : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow hover:shadow-indigo-950/30'
+                              ? 'bg-[var(--bg-secondary)] text-[var(--text-muted)] border border-[var(--border-color)] cursor-not-allowed'
+                              : 'bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white shadow'
                           }`}
                         >
-                          {enrollingSectionId === sec.id ? (
+                          {enrollingSectionId === sec.section_id ? (
                             <>
                               <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                               <span>Enrolling...</span>

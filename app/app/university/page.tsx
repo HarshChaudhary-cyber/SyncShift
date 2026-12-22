@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useUniversity } from './layout';
 import {
@@ -11,14 +12,11 @@ import {
   UsersIcon,
   ChartBarIcon,
 } from '@heroicons/react/24/outline';
-import {
-  api,
-  UniversityDashboardData,
-  Timetable,
-} from '@/lib/api';
+import { api, UniversityDashboardData, Timetable } from '@/lib/api';
+import { StatCard, CardSkeleton } from '@/components/ui';
 
 export default function UniversityDashboardPage() {
-  const { status, loading: contextLoading, institution, isAdmin } = useUniversity();
+  const { status, loading: contextLoading, institution } = useUniversity();
   const [dashboardData, setDashboardData] = useState<UniversityDashboardData | null>(null);
   const [timetables, setTimetables] = useState<Timetable[]>([]);
   const [loadingData, setLoadingData] = useState(false);
@@ -38,25 +36,19 @@ export default function UniversityDashboardPage() {
         ]);
 
         if (!cancelled) {
-          if (dash.status === 'fulfilled') {
-            setDashboardData(dash.value);
-          }
-          if (ttList.status === 'fulfilled') {
-            setTimetables(ttList.value);
-          }
+          if (dash.status === 'fulfilled') setDashboardData(dash.value);
+          if (ttList.status === 'fulfilled') setTimetables(ttList.value);
         }
       } catch (err: unknown) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load university overview data');
         }
       } finally {
-        if (!cancelled) {
-          setLoadingData(false);
-        }
+        if (!cancelled) setLoadingData(false);
       }
     }
 
-    loadDashboard();
+    void loadDashboard();
     return () => {
       cancelled = true;
     };
@@ -64,22 +56,18 @@ export default function UniversityDashboardPage() {
 
   if (contextLoading) {
     return (
-      <div className="flex flex-col items-center justify-center py-20">
-        <div className="w-8 h-8 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin mb-3" />
-        <p className="text-sm text-[var(--text-secondary)]">Loading university profile…</p>
+      <div className="max-w-6xl mx-auto py-8">
+        <CardSkeleton count={4} />
       </div>
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────────────
-  // State 1: User has NO institution yet -> Controlled Onboarding Notice
-  // ─────────────────────────────────────────────────────────────────────────────
   if (!status?.has_institution) {
     return (
-      <div className="max-w-xl mx-auto">
-        <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-6 sm:p-8 text-center space-y-4">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[var(--brand-soft)] border border-[var(--border-color)] mx-auto">
-            <BuildingLibraryIcon className="w-7 h-7 text-[var(--brand-accent)]" aria-hidden="true" />
+      <div className="max-w-xl mx-auto py-8">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-sm">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[var(--brand-soft)] border border-[var(--border-color)] mx-auto">
+            <BuildingLibraryIcon className="w-6 h-6 text-[var(--brand-accent)]" aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
             University Onboarding Required
@@ -89,10 +77,10 @@ export default function UniversityDashboardPage() {
             If your institution sent you an invitation link, you can accept it below.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <Link href="/invitation" className="ws-button primary">
+            <Link href="/invitation" className="btn btn-primary btn-md">
               Accept University Invitation
             </Link>
-            <Link href="/dashboard" className="ws-button">
+            <Link href="/dashboard" className="btn btn-secondary btn-md">
               Return to Personal Workspace
             </Link>
           </div>
@@ -101,278 +89,185 @@ export default function UniversityDashboardPage() {
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────────────
-  // State 2: User belongs to an institution -> Dashboard view
-  // ─────────────────────────────────────────────────────────────────────────────
   const activeTimetable = timetables.find((t) => t.status === 'active') || timetables[0] || null;
 
   return (
-    <div className="space-y-8">
+    <div className="max-w-6xl mx-auto space-y-6 pb-16">
       {error && (
-        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-[var(--status-danger-bg)] border border-rose-300 dark:border-rose-800 text-[var(--status-danger-text)] text-sm"
+        >
           {error}
         </div>
       )}
 
-      {/* 1. Timetable as the Main Centerpiece */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-50/80 via-purple-50/50 to-slate-100 dark:from-indigo-950/60 dark:via-purple-950/40 dark:to-slate-900 border border-indigo-200 dark:border-indigo-500/30 p-6 sm:p-8 shadow-sm dark:shadow-xl">
+      {/* Architectural Photographic Timetable Centerpiece */}
+      <section className="relative overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[#141918] text-white p-6 sm:p-8 shadow-md">
+        <Image
+          src="/images/university-auditorium.webp"
+          alt="University auditorium"
+          fill
+          loading="eager"
+          sizes="(max-width: 1200px) 100vw, 1152px"
+          className="object-cover object-center opacity-40"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(105deg, rgba(16, 20, 18, 0.90) 0%, rgba(20, 25, 23, 0.80) 55%, rgba(22, 26, 24, 0.68) 100%)',
+          }}
+        />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <CalendarDaysIcon className="w-6 h-6 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
-              <span className="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40">
+              <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-white/10 text-emerald-200 border border-white/15">
                 Official University Timetable
               </span>
               {activeTimetable?.status === 'active' && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
                   Active Baseline Schedule
                 </span>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
               {activeTimetable ? activeTimetable.name : 'University Timetable Schedule'}
             </h1>
 
-            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-sm text-slate-200 leading-relaxed">
               {activeTimetable
-                ? `See and manage your university's official class schedule. Scheduled meetings automatically appear on enrolled students' calendars and enforce room and instructor availability.`
-                : `Create your university's baseline timetable to schedule courses, assign rooms, and provide students with their authoritative academic calendar.`}
+                ? `Manage your university's official class schedule. Published meetings appear automatically on enrolled student calendars and enforce room and instructor availability.`
+                : `Create your university's baseline timetable to schedule courses, assign rooms, and publish authoritative student calendars.`}
             </p>
 
-            {/* Quick Metrics Badge Row */}
             {activeTimetable && (
-              <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-700 dark:text-slate-300">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/80 shadow-2xs">
-                  <CalendarDaysIcon className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-hidden="true" /> {activeTimetable.term_name || dashboardData?.active_term?.name || 'Academic Term'}
+              <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs text-slate-200">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15">
+                  <CalendarDaysIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {activeTimetable.term_name || dashboardData?.active_term?.name || 'Academic Term'}
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/80 font-medium shadow-2xs">
-                  <span className="text-indigo-700 dark:text-indigo-400 font-bold">{activeTimetable.meetings_count || 0}</span> Scheduled Classes
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 font-medium">
+                  <strong>{activeTimetable.meetings_count || 0}</strong> Scheduled Classes
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/80 font-medium shadow-2xs">
-                  <span className="text-purple-700 dark:text-purple-400 font-bold">{activeTimetable.sections_count || 0}</span> Sections Covered
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 font-medium">
+                  <strong>{activeTimetable.sections_count || 0}</strong> Sections Covered
                 </span>
               </div>
             )}
           </div>
 
-          {/* Centerpiece Call to Action Buttons */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
             {activeTimetable ? (
               <>
-                <Link
-                  href={`/university/timetables/${activeTimetable.id}`}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition shadow-lg shadow-indigo-600/30 cursor-pointer"
-                >
-                  <span>Open Timetable Grid</span>
-                  <span>→</span>
+                <Link href={`/university/timetables/${activeTimetable.id}`} className="btn btn-primary btn-md">
+                  <span>Open Timetable Grid →</span>
                 </Link>
                 <Link
                   href="/university/timetables"
-                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white hover:bg-slate-50 dark:bg-slate-800/90 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition cursor-pointer shadow-xs"
+                  className="btn btn-md bg-white/10 hover:bg-white/20 text-white border border-white/25"
                 >
-                  <span>All Timetables</span>
+                  All Timetables
                 </Link>
               </>
             ) : (
-              <Link
-                href="/university/timetables"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition shadow-lg shadow-indigo-600/30 cursor-pointer"
-              >
-                <span>+ Create First Timetable</span>
+              <Link href="/university/timetables" className="btn btn-primary btn-md">
+                + Create First Timetable
               </Link>
             )}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* 2. Task-Driven Quick Actions Bar */}
-      <div className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--text-primary)]">
-              Quick Actions
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Everyday operational tasks for university administrators.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          <Link
-            href="/university/timetables"
-            className="flex flex-col items-start p-3.5 rounded-xl bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] hover:border-indigo-500/40 transition group cursor-pointer"
-          >
-            <CalendarDaysIcon className="w-6 h-6 text-indigo-600 dark:text-indigo-400 mb-2" aria-hidden="true" />
-            <span className="text-xs font-bold text-[var(--text-primary)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">
-              View Timetable
-            </span>
-            <span className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              Weekly master grid
-            </span>
-          </Link>
-
-          <Link
-            href={activeTimetable ? `/university/timetables/${activeTimetable.id}` : '/university/timetables'}
-            className="flex flex-col items-start p-3.5 rounded-xl bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] hover:border-indigo-500/40 transition group cursor-pointer"
-          >
-            <ClockIcon className="w-6 h-6 text-indigo-600 dark:text-indigo-400 mb-2" aria-hidden="true" />
-            <span className="text-xs font-bold text-[var(--text-primary)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">
-              Add Class Meeting
-            </span>
-            <span className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              Schedule time & room
-            </span>
-          </Link>
-
-          <Link
-            href="/university/resources"
-            className="flex flex-col items-start p-3.5 rounded-xl bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] hover:border-indigo-500/40 transition group cursor-pointer"
-          >
-            <BookOpenIcon className="w-6 h-6 text-indigo-600 dark:text-indigo-400 mb-2" aria-hidden="true" />
-            <span className="text-xs font-bold text-[var(--text-primary)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">
-              Academic Resources
-            </span>
-            <span className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              Courses, rooms & staff
-            </span>
-          </Link>
-
-          <Link
-            href="/university/members"
-            className="flex flex-col items-start p-3.5 rounded-xl bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] hover:border-indigo-500/40 transition group cursor-pointer"
-          >
-            <UsersIcon className="w-6 h-6 text-indigo-600 dark:text-indigo-400 mb-2" aria-hidden="true" />
-            <span className="text-xs font-bold text-[var(--text-primary)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">
-              View Students
-            </span>
-            <span className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              Directory & enrollments
-            </span>
-          </Link>
-
-          <Link
-            href="/university/insights"
-            className="flex flex-col items-start p-3.5 rounded-xl bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] hover:border-indigo-500/40 transition group cursor-pointer"
-          >
-            <ChartBarIcon className="w-6 h-6 text-indigo-600 dark:text-indigo-400 mb-2" aria-hidden="true" />
-            <span className="text-xs font-bold text-[var(--text-primary)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">
-              University Insights
-            </span>
-            <span className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              Capacity & impact
-            </span>
-          </Link>
-        </div>
-      </div>
-
-      {/* 3. Streamlined Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <Link
+      {/* Summary KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Active Term"
+          value={loadingData ? '…' : dashboardData?.active_term?.name || 'No Active Term'}
+          detail={
+            dashboardData?.active_term
+              ? `${dashboardData.active_term.academic_year} (${dashboardData.active_term.term_type})`
+              : 'Configure instructional periods'
+          }
+          icon={CalendarDaysIcon}
+          tone="teal"
           href="/university/terms"
-          className="group p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-indigo-500/40 transition shadow-xs flex flex-col justify-between"
-        >
-          <div>
-            <div className="flex items-center justify-between">
-              <CalendarDaysIcon className="w-6 h-6 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              <span className="text-xs font-semibold uppercase text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/20">
-                Active Term
-              </span>
-            </div>
-            <p className="mt-3 text-lg font-bold text-[var(--text-primary)] truncate">
-              {loadingData ? '…' : dashboardData?.active_term?.name || 'No Active Term'}
-            </p>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">
-              {dashboardData?.active_term
-                ? `${dashboardData.active_term.academic_year} (${dashboardData.active_term.term_type})`
-                : 'Configure instructional periods'}
-            </p>
-          </div>
-          <span className="mt-4 text-xs font-semibold text-indigo-600 dark:text-indigo-400 group-hover:underline">
-            Manage Terms →
-          </span>
-        </Link>
-
-        <Link
-          href="/university/resources"
-          className="group p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-indigo-500/40 transition shadow-xs flex flex-col justify-between"
-        >
-          <div>
-            <div className="flex items-center justify-between">
-              <BuildingLibraryIcon className="w-6 h-6 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
-              <span className="text-xs font-semibold uppercase text-[var(--text-muted)] bg-[var(--bg-secondary)] px-2 py-0.5 rounded-full border border-[var(--border-color)]">
-                Building Blocks
-              </span>
-            </div>
-            <p className="mt-3 text-3xl font-black text-[var(--text-primary)]">
-              {loadingData ? '…' : dashboardData?.department_count ?? 0}
-            </p>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Academic Departments Registered
-            </p>
-          </div>
-          <span className="mt-4 text-xs font-semibold text-indigo-600 dark:text-indigo-400 group-hover:underline">
-            Manage Academic Resources →
-          </span>
-        </Link>
-
-        <Link
+        />
+        <StatCard
+          label="Departments"
+          value={loadingData ? '…' : dashboardData?.department_count ?? 0}
+          detail="Academic departments registered"
+          icon={BuildingLibraryIcon}
+          tone="indigo"
+          href="/university/departments"
+        />
+        <StatCard
+          label="Campus Members"
+          value={loadingData ? '…' : dashboardData?.member_count ?? 1}
+          detail="Enrolled students & faculty"
+          icon={UsersIcon}
+          tone="neutral"
           href="/university/members"
-          className="group p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-indigo-500/40 transition shadow-xs flex flex-col justify-between"
-        >
-          <div>
-            <div className="flex items-center justify-between">
-              <UsersIcon className="w-6 h-6 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
-              <span className="text-xs font-semibold uppercase text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-500/20">
-                Campus Users
-              </span>
-            </div>
-            <p className="mt-3 text-3xl font-black text-[var(--text-primary)]">
-              {loadingData ? '…' : dashboardData?.member_count ?? 1}
-            </p>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Enrolled Students & Faculty
-            </p>
-          </div>
-          <span className="mt-4 text-xs font-semibold text-indigo-600 dark:text-indigo-400 group-hover:underline">
-            Manage Student Directory →
-          </span>
-        </Link>
-
-        <Link
+        />
+        <StatCard
+          label="University Insights"
+          value="Analytics"
+          detail="Room capacity & student impact"
+          icon={ChartBarIcon}
+          tone="indigo"
           href="/university/insights"
-          className="group p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-indigo-500/40 transition shadow-xs flex flex-col justify-between"
-        >
-          <div>
-            <div className="flex items-center justify-between">
-              <ChartBarIcon className="w-6 h-6 text-purple-600 dark:text-purple-400" aria-hidden="true" />
-              <span className="text-xs font-semibold uppercase text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-200 dark:border-purple-500/20">
-                Decision Analytics
-              </span>
-            </div>
-            <p className="mt-3 text-lg font-bold text-[var(--text-primary)]">
-              University Insights
-            </p>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Room usage, capacity bottlenecks & student impact
-            </p>
-          </div>
-          <span className="mt-4 text-xs font-semibold text-indigo-600 dark:text-indigo-400 group-hover:underline">
-            Explore Insights →
-          </span>
-        </Link>
+        />
       </div>
 
-      {/* 4. Institutional Profile Card */}
-      <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-6 shadow-xs">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-4">
-          Campus Profile
-        </h3>
+      {/* Quick Actions */}
+      <section className="p-5 sm:p-6 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xs space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+            Operational Shortcuts
+          </h2>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+            Direct workflows for timetable coordination and academic catalog maintenance.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          {[
+            { href: '/university/timetables', icon: CalendarDaysIcon, title: 'View Timetable', sub: 'Weekly master grid' },
+            {
+              href: activeTimetable ? `/university/timetables/${activeTimetable.id}` : '/university/timetables',
+              icon: ClockIcon,
+              title: 'Add Class Meeting',
+              sub: 'Schedule time & room',
+            },
+            { href: '/university/resources', icon: BookOpenIcon, title: 'Academic Resources', sub: 'Courses, rooms & staff' },
+            { href: '/university/students', icon: UsersIcon, title: 'View Students', sub: 'Directory & enrollments' },
+            { href: '/university/insights', icon: ChartBarIcon, title: 'University Insights', sub: 'Capacity & impact' },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.title}
+                href={item.href}
+                className="flex flex-col items-start p-3.5 rounded-xl bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] hover:border-[var(--brand-accent)] transition-colors"
+              >
+                <Icon className="w-5 h-5 text-[var(--brand-accent)] mb-2" aria-hidden="true" />
+                <span className="text-xs font-semibold text-[var(--text-primary)]">{item.title}</span>
+                <span className="text-[11px] text-[var(--text-muted)] mt-0.5">{item.sub}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Institutional Profile */}
+      <section className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl p-6 shadow-xs">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-4">
+          Institution Profile
+        </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 text-sm">
           <div>
-            <span className="text-xs text-[var(--text-muted)] block">Official Code</span>
+            <span className="text-xs text-[var(--text-muted)] block">Institution Code</span>
             <span className="font-semibold text-[var(--text-primary)]">{institution?.code}</span>
           </div>
           <div>
@@ -384,16 +279,18 @@ export default function UniversityDashboardPage() {
             <span className="font-semibold text-[var(--text-primary)]">{institution?.country || 'Global'}</span>
           </div>
           <div>
-            <span className="text-xs text-[var(--text-muted)] block">Institutional Email Domain</span>
-            <span className="font-semibold text-[var(--text-primary)]">{institution?.email_domain || 'Configured for campus users'}</span>
+            <span className="text-xs text-[var(--text-muted)] block">Email Domain</span>
+            <span className="font-semibold text-[var(--text-primary)]">
+              {institution?.email_domain || 'Configured for campus users'}
+            </span>
           </div>
         </div>
         {institution?.description && (
-          <div className="mt-4 pt-4 border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] leading-relaxed">
+          <div className="mt-4 pt-4 border-t border-[var(--border-color)] text-xs text-[var(--text-secondary)] leading-relaxed">
             {institution.description}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }
