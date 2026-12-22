@@ -6,8 +6,12 @@ import pytest
 
 # Never let pytest inherit the developer's database, API key or CAPTCHA settings.
 # File-backed SQLite supports TestClient's worker threads without sharing live data.
-_test_directory = tempfile.TemporaryDirectory(prefix="syncshift-tests-")
-os.environ["DATABASE_URL"] = "sqlite:///" + (Path(_test_directory.name) / "tests.db").as_posix()
+# When CI explicitly supplies SYNCSHIFT_TEST_DATABASE_URL (e.g., PostgreSQL 16), use it.
+_custom_test_db = os.environ.get("SYNCSHIFT_TEST_DATABASE_URL", "").strip()
+_test_directory = None if _custom_test_db else tempfile.TemporaryDirectory(prefix="syncshift-tests-")
+os.environ["DATABASE_URL"] = _custom_test_db or (
+    "sqlite:///" + (Path(_test_directory.name) / "tests.db").as_posix()
+)
 os.environ["ENV"] = "test"
 os.environ["CAPTCHA_SECRET_KEY"] = ""
 os.environ["CAPTCHA_ENFORCE"] = "false"
@@ -63,14 +67,25 @@ def setup_test_db():
     from app.database import SessionLocal
     from app.models.user import User
 
+    from sqlalchemy import text
+
     db = SessionLocal()
     try:
         if db.get(User, 1) is None:
             db.add(User(id=1, email="fixture-owner@example.test", name="Fixture owner"))
             db.commit()
+            if engine.dialect.name == "postgresql":
+                db.execute(
+                    text(
+                        "SELECT setval(pg_get_serial_sequence('users', 'id'), "
+                        "COALESCE((SELECT MAX(id) FROM users), 1), true)"
+                    )
+                )
+                db.commit()
     finally:
         db.close()
 
     yield
     engine.dispose()
-    _test_directory.cleanup()
+    if _test_directory is not None:
+        _test_directory.cleanup()

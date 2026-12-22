@@ -57,3 +57,17 @@ def test_production_accepts_secure_secret():
     assert s.JWT_SECRET == secure_secret
     # SECRET_KEY should automatically synchronize if left default
     assert s.SECRET_KEY == secure_secret
+
+
+def test_health_endpoints_return_minimal_ok():
+    """Health probes return minimal ok payload with security headers and no secret leakage."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    for path in ("/health", "/api/v1/health"):
+        resp = client.get(path)
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "ok"}
+        assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+        assert resp.headers.get("X-Frame-Options") == "DENY"

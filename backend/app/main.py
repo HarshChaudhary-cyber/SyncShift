@@ -47,12 +47,14 @@ async def lifespan(_app: FastAPI):
         close_redis_connection()
 
 
+_is_production = (settings.ENV or "").strip().lower() == "production"
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    docs_url=None if _is_production else "/docs",
+    redoc_url=None if _is_production else "/redoc",
+    openapi_url=None if _is_production else f"{settings.API_V1_STR}/openapi.json",
     lifespan=lifespan,
 )
 
@@ -229,6 +231,13 @@ async def add_security_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
     return response
+
+
+@app.get("/health", tags=["Health"])
+@app.get(f"{settings.API_V1_STR}/health", tags=["Health"])
+def health_check():
+    """Minimal liveness probe without internal database or configuration leakage."""
+    return {"status": "ok"}
 
 
 # ---------------------------------------------------------------------------

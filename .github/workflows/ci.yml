@@ -76,3 +76,55 @@ jobs:
         run: |
           cd app
           npm run build
+
+  postgres-verify:
+    name: PostgreSQL Migrations & Auth Suite
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: syncshift_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+          pip install pytest httpx
+
+      - name: Verify Alembic migrations & legacy data parity on PostgreSQL 16
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/syncshift_test
+          ENV: test
+          RATE_LIMIT_ENABLED: "false"
+        run: python verify_migrations.py
+
+      - name: Run auth, multi-tenant & security suites on PostgreSQL 16
+        working-directory: backend
+        env:
+          SYNCSHIFT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/syncshift_test
+          ENV: test
+          RATE_LIMIT_ENABLED: "true"
+          REDIS_URL: redis://127.0.0.1:6379/0
+        run: |
+          pytest test_institution_approved_auth.py test_oauth_endpoints.py test_email_verification.py test_auth_real.py test_university_login.py test_security_hardening_n11.py test_distributed_rate_limiter.py -q
