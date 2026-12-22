@@ -44,7 +44,7 @@ jobs:
           pytest --ignore=test_live_docker_scenarios.py --ignore=test_live_image_upload.py
 
   frontend-check:
-    name: Frontend Lint & Build (Next.js)
+    name: Frontend Tests, Lint & Build (Next.js)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -66,6 +66,11 @@ jobs:
         run: |
           cd app
           npm run lint
+
+      - name: Run Unit Tests
+        run: |
+          cd app
+          npm test
 
       - name: Run Production Build
         run: |

@@ -1,285 +1,439 @@
 # SyncShift
 
-> **University handover status:** evaluation/demo only. See [the readiness review](docs/university-readiness-review.md) for verified checks, fixes and remaining production blockers.
+SyncShift is a university scheduling platform that helps students manage their academic timetable, work shifts, and personal commitments while giving institutions tools to create, manage, publish, and evaluate timetables.
 
-
-> **"Connect the university timetable with real student life."**
-
-SyncShift is a modern, unified scheduling platform designed for higher-education institutions and the modern students who attend them. It bridges the gap between authoritative university academic timetables and the chaotic realities of real student life—including jobs, shifts, study commitments, commuting, and personal obligations.
+> **Project stage:** SyncShift is currently an **evaluation and development project**. Automated verification and synthetic demo datasets are in place, but it is **not yet approved for production university deployment or real student records**. See [Current Project Status and Limitations](#current-project-status-and-limitations) and [the readiness review](docs/university-readiness-review.md).
 
 ---
 
-## 📌 The Problem
+## Table of Contents
 
-1. **Disconnected Academic Timetables:** Universities publish schedules across static PDFs, portal feeds, or disjointed registration systems. When timetables change, students often miss updates or scramble to rearrange their lives.
-2. **The Working Student Dilemma:** Over 60% of modern undergraduate students work part-time or full-time jobs. Work schedules, commutes, and study deadlines regularly clash with sudden room changes, section moves, or exam periods.
-3. **Blind Administration:** University administrators build and publish timetables in an administrative silo—unaware of how moving a lecture from Tuesday morning to Thursday evening creates severe job conflicts or impossible back-to-back commutes for hundreds of enrolled students.
-
----
-
-## 💡 The Solution
-
-SyncShift unifies **University Operations** and **Student Scheduling** under a single cohesive, multi-tenant architecture:
-
-- **For Universities:** Comprehensive resource management (departments, courses, sections, rooms, faculty), visual draft editing, atomic multi-version release workflows, **instant student impact analysis**, and privacy-preserving cohort analytics.
-- **For Students:** Authoritative auto-synced class enrollments combined with personal shift rosters, study tasks, and personal blocks; **smart heuristic planning** to auto-reconcile conflicts; instant push/in-app notifications when academic timetables change; and an in-app **AI Assistant** ("Ask SyncShift") grounded in institutional data.
-
----
-
-## 🌟 Core Feature Matrix
-
-### 🎓 For Students ("Plan classes, work, and life in one schedule")
-- **Unified Calendar:** Combines authoritative university lectures/labs with personal work shifts, study sessions, and social time.
-- **My Courses & Academic Status:** Direct visibility into enrolled sections, instructors, room assignments, and academic term dates.
-- **Smart Planner (N5):** Heuristic optimization engine that recommends conflict-free study allocations, preserves travel buffers, respects shift commitments, and ensures healthy rest intervals.
-- **Real-Time Timetable Sync & Alerts (N8):** Immediate notification when a room is relocated, faculty changes, or a class is rescheduled.
-- **Ask SyncShift Assistant (N9):** Natural-language schedule Q&A with strict role enforcement and student tenant isolation and validated schedule actions.
-
-### 🏛️ For Universities ("Build better timetables and understand their impact on students")
-- **Academic Resource Foundation (N1, N2):** Complete data hierarchy: Institutions → Departments → Courses → Sections → Faculty Assignments & Room Allocations.
-- **Multi-Version Timetable Lifecycle (N4, N7):** Explicit drafts, review submissions, administrative approvals, and atomic publish workflows. Drafts are fully isolated from student schedules until published.
-- **Timetable Editor & Impact Analysis (N6):** Drag-and-drop / slot-level adjustments with instant pre-publication simulation showing exact student shift conflicts, faculty double-bookings, and room overcapacity.
-- **Automated Differential Notification Engine (N8):** Computes precise diffs upon publication (`CLASS_MOVED`, `CLASS_ROOM_CHANGED`, `CLASS_FACULTY_CHANGED`) and dispatches targeted alerts exclusively to affected cohorts.
-- **Institutional Decision Dashboard & Analytics (N10):** Aggregate metrics on room utilization, peak hour congestion, student conflict heatmaps, and attendance risks without exposing individual private shifts.
+1. [Project Introduction](#project-introduction)
+2. [Main Features](#main-features)
+3. [Authentication and Security](#authentication-and-security)
+4. [Screenshots and User Interface](#screenshots-and-user-interface)
+5. [Technology Stack](#technology-stack)
+6. [Architecture](#architecture)
+7. [Project Directory Structure](#project-directory-structure)
+8. [Installation and Local Development](#installation-and-local-development)
+9. [Environment Variables](#environment-variables)
+10. [Demo and Testing](#demo-and-testing)
+11. [Current Project Status and Limitations](#current-project-status-and-limitations)
+12. [Roadmap](#roadmap)
+13. [Contributing](#contributing)
+14. [License](#license)
+15. [Contact and Project Links](#contact-and-project-links)
 
 ---
 
-## 🏗️ Canonical Architecture
+## Project Introduction
+
+### What SyncShift Does
+Higher-education students frequently juggle university lectures and labs alongside part-time or full-time jobs, commuting, study deadlines, and personal obligations. Meanwhile, university administrators often construct and publish timetables without visibility into how schedule changes affect student work shifts, room capacity, or instructor assignments.
+
+SyncShift connects both sides inside one multi-tenant workspace:
+- **Students** view official enrolled classes alongside personal shifts, study tasks, availability constraints, and schedule conflict alerts.
+- **Professors** view assigned teaching sections, class workspaces, announcements, and teaching preparation schedules.
+- **University administrators** manage departments, courses, sections, rooms, terms, faculty assignments, approved student rosters, timetable drafts, pre-publication impact analysis, and institutional analytics.
+
+---
+
+## Main Features
+
+### Student Portal (Implemented)
+- **Personal Calendar & Unified Schedule:** Combines university-managed class meetings (`sections` and published `timetables`) with private shifts, study sessions, and recurring personal events, with drag-and-drop single-occurrence or series overrides (`this`, `following`, `all`).
+- **University Timetable Sync & Imports:** Automatic sync from enrolled sections plus manual timetable imports from `.ics`, `.csv`, spreadsheets, documents, and scanned files (`app/routers/import_ics.py`, `app/routers/import_file.py`).
+- **Work Shifts, Travel Buffers & Conflict Detection:** Detects overlaps between classes, shifts, and personal commitments while respecting minimum transition times and work-hour limits.
+- **Study Tasks & Smart Planner:** Heuristic study-block scheduling (`backend/app/services/smart_planner/`) that treats enrolled university classes, work shifts, and blackout constraints as fixed anchors and supports preview before apply/revert.
+- **Notifications:** In-app notification inbox, preferences, differential alerts when a published timetable changes room, faculty, or time, and VAPID Web Push support (when keys are configured).
+- **AI Scheduling Assistant:** Context-aware assistant drawer (`backend/app/routers/assistant.py`) backed by deterministic backend query/action tools and Gemini API integration (when `GEMINI_API_KEY` is configured).
+
+### University Portal (Implemented)
+- **Institution & Academic Resource Management:** Multi-tenant management of departments, academic terms, courses, sections, rooms, and faculty teaching assignments.
+- **Timetable Creation, Versioning & Publishing:** Draft creation, review submission, approval, atomic publication, and version history (`Draft` -> `In Review` -> `Approved` -> `Published`).
+- **Pre-Publication Impact Analysis:** Simulates proposed schedule changes to identify room conflicts, faculty overlaps, capacity issues, and aggregate student shift conflicts without exposing private student block details.
+- **Admissions, Rosters & Email Governance:** Institution-scoped approved email lists, bulk CSV student import with row preview/validation, access-request review, institution email policy configuration, and email-change approvals.
+- **Analytics & Audit Logs:** Aggregate utilization, congestion, and conflict-risk metrics alongside institution-scoped audit history (`AuditLog` and `AcademicHistory`).
+
+### Feature Maturity Distinction
+- **Implemented & Automated-Test Covered:** Core student/university portals, passwordless student authentication flows, CSV roster import, email-change approvals, RBAC/multi-tenant boundaries, smart planner, impact analysis, and differential timetable notifications.
+- **Requires External Configuration / Not Live-Verified in CI:** Live Google OAuth sign-in, live Microsoft Entra OAuth sign-in, live outbound SMTP email delivery, live Gemini AI calls, and live Web Push notification delivery.
+- **Planned / Follow-Up:** Automated external SIS/ERP roster sync, migration from deprecated `google.generativeai` to `google.genai`, reconciliation of remaining `alembic check` schema metadata diffs, and formal production security sign-off.
+
+---
+
+## Authentication and Security
+
+SyncShift uses an **institution-approved, passwordless-first student authentication model** while remaining backward-compatible with existing staff, professor, administrator, and demo accounts. See [docs/authentication-flow.md](docs/authentication-flow.md) and [docs/oauth-setup.md](docs/oauth-setup.md) for full details.
+
+- **Primary Login — Continue with Google (`/login`):**
+  - Verifies Google ID tokens on the backend (`backend/app/services/oauth_service.py`) for signature (Google JWKS or Google tokeninfo fallback), issuer (`accounts.google.com` / `https://accounts.google.com`), configured `GOOGLE_CLIENT_ID` audience, expiration, `email_verified`, and stable Google subject (`sub`).
+  - **Google Sign-In proves Google account ownership only — it never independently proves university enrollment or grants automatic institutional membership.** Even when a token includes a Workspace hosted-domain (`hd`) claim, SyncShift treats it only as a domain consistency check alongside an explicit administrator-approved database record.
+- **Fallback Login — Passwordless Email OTP & Magic Link:**
+  - Supports both personal providers (e.g., Gmail, Outlook) and official institutional email addresses when allowed by the institution's policy.
+  - Issues single-use tokens/6-digit OTPs stored only as domain-separated SHA-256 token hashes and keyed HMAC-SHA256 OTP hashes (`passwordless_auth_challenges`) with 10-minute expiration, 5-attempt lockout, 60-second resend cooldown, rate limiting, and generic responses to prevent roster/account enumeration.
+- **Institution-Approved Student Access & Policies:**
+  - Students cannot self-register directly into an institution or select their own institutional role.
+  - Unapproved users receive an explicit denial (`403 institution_approval_required`, no JWT issued) and can submit a Request Access form (`/request-access`).
+  - Administrators configure one of two policies per institution:
+    - **Option A — Approved Email Addresses (Default):** Allows approved personal or institutional addresses matched exactly after normalization.
+    - **Option B — Official Institutional Email Only:** Requires both an approved roster record and an exact domain match against the institution's configured `email_domain` (failing closed if unconfigured).
+- **Bulk CSV Student Roster Import:**
+  - Administrators can download a CSV template (`email,student_number,program,year_of_study`), preview valid/invalid/duplicate rows before importing, fix or drop rows, and commit atomically. Institution binding and `approved_role="student"` are strictly enforced server-side.
+- **Administrator-Approved Student Email Changes:**
+  - Students cannot directly modify `User.email`. They submit a request in `/settings`, verify ownership of the new address via OTP/link, and wait for an authorized institution administrator (never themselves) to approve or reject the request.
+  - Multi-institution memberships require approval across all affected institutions before the global email changes. Approval preserves internal `user.id`, academic records, schedules, and linked OAuth identities, updates approved roster rows, creates an audit record, and increments `session_version` to revoke prior sessions.
+- **Account Linking & Legacy Login Compatibility:**
+  - Existing accounts are **never** automatically linked to a Google `sub` solely because email strings match; explicit authenticated linking or password confirmation is required.
+  - Soft-deleted users and inactive memberships cannot regain access via OAuth or passwordless login.
+  - Password login (`/api/v1/auth/login`) and password recovery remain intact for administrators, professors, legacy accounts, and synthetic demo accounts.
+
+---
+
+## Screenshots and User Interface
+
+The screenshots below were captured from SyncShift workspace builds in `docs/screenshots/`:
+
+| Landing Experience (Dark) | Student Workspace |
+| :---: | :---: |
+| ![SyncShift Landing Page](docs/screenshots/landing/desktop-dark.jpg) | ![Student Workspace Dashboard](docs/screenshots/auth-workspace/student-workspace.jpg) |
+
+| Professor Workspace | University Administration |
+| :---: | :---: |
+| ![Professor Workspace Dashboard](docs/screenshots/auth-workspace/professor-workspace.jpg) | ![University Administration Portal](docs/screenshots/auth-workspace/admin-workspace.jpg) |
+
+> **Contribution note:** The workspace and landing captures above reflect the October 2026 UI baseline. Updated screenshots specifically showcasing the passwordless `/login` view, `/request-access`, student email-change settings, and `/university/admissions` CSV import screens can be contributed in `docs/screenshots/`.
+
+---
+
+## Technology Stack
+
+Verified directly against [app/package.json](app/package.json), [backend/requirements.txt](backend/requirements.txt), and repository configuration files:
+
+- **Frontend:** Next.js `16.3.4` (App Router, Turbopack), React `19.2.8`, TypeScript `5`, Tailwind CSS `4`, `@react-oauth/google`, `@dnd-kit/core`, `framer-motion`, `date-fns`, `react-datepicker`, `react-hook-form`, `@heroicons/react`
+- **Backend:** Python (`3.11`–`3.13`), FastAPI (`>=0.115.0`), Uvicorn, Pydantic v2 & `pydantic-settings`, SQLAlchemy `2.0`, Alembic (`26` versioned migrations), `psycopg2-binary` (PostgreSQL) / SQLite
+- **Authentication & Security:** `authlib`, `python-jose`, `pyjwt`, `passlib[bcrypt]`, `bcrypt`, distributed rate limiting via `redis` (`Redis 7` in CI/Docker)
+- **Timetable Parsing, AI & Notifications:** `google-generativeai`, `icalendar`, `pdfplumber`, `python-docx`, `python-pptx`, `pytesseract` (Tesseract OCR), `Pillow`, `openpyxl`, `xlrd`, `pywebpush`, `apscheduler`
+- **Testing & Tooling:** `pytest` + `httpx` (backend), Node.js built-in test runner (`node --test`) + ESLint `9` + Next.js production build (frontend), Docker & Docker Compose (`compose.yaml`, `compose.distributed.yaml`)
+
+---
+
+## Architecture
 
 ```mermaid
-graph TD
-    Inst[Institution: Multi-Tenant Root] --> Dept[Departments]
-    Dept --> Course[Courses]
-    Course --> Sec[Course Sections]
-    Sec --> Assign[Faculty & Room Assignments]
+flowchart LR
+    Browser["Next.js App (app/)<br/>Student, Professor & Admin UI"] -->|"REST JSON + Bearer JWT"| API["FastAPI Backend (backend/)"]
 
-    Sec --> Mtgs[Course Meetings]
-    Mtgs --> TT[Timetable Versions: Draft / In-Review / Approved / Published]
-    
-    TT -- "Atomic Publication" --> PubTT[Published Timetable]
-    PubTT --> AutoSync[Student Academic Schedule: Auto-Synced]
-    
-    Student[Student Life] --> Personal[Work Shifts + Study Tasks + Personal Blocks]
-    
-    AutoSync --> Engine[Canonical Conflict & Planning Engine]
-    Personal --> Engine
-    
-    Engine --> Planner[N5 Smart Planner]
-    Engine --> Impact[N6 Timetable Impact Analysis]
-    
-    PubTT -- "Differential Engine" --> Notif[N8 Automated Notification Dispatcher]
-    Notif --> Alerts[Push / In-App / Email Alerts]
-    
-    PubTT --> Analytics[N10 Institutional Analytics]
-    Engine --> Analytics
-    
-    Engine --> Assistant[N9 SyncShift AI Assistant]
+    subgraph API_Services["Backend Routers & Services"]
+        Auth["Auth & Institution Auth<br/>(Google OAuth, Email OTP/Magic Link, Email Change)"]
+        Acad["University Operations<br/>(Courses, Sections, Timetables, Impact, Admissions)"]
+        Plan["Student Services<br/>(Calendar, Conflicts, Smart Planner, Notifications)"]
+        Assist["AI Assistant & Importers<br/>(Gemini API + Deterministic Tools)"]
+    end
+
+    API --> API_Services
+    API_Services --> DB[("SQLAlchemy + Alembic<br/>SQLite (dev) / PostgreSQL (prod)")]
+    API_Services --> Redis[("Redis<br/>Distributed Rate Limiting")]
+    Auth -.->|"ID Token Verification (when configured)"| Google["Google OAuth / JWKS"]
+    Auth -.->|"OTP / Magic Link Email (when configured)"| SMTP["SMTP Server"]
+    Assist -.->|"Optional LLM Parsing / Chat"| Gemini["Google Gemini API"]
+```
+
+- **Frontend (`app/`):** Multi-role Next.js App Router application organizing public/auth views (`/`, `/login`, `/signup`, `/request-access`, `/verify-email`), student scheduling pages (`/student/*`, `/calendar`, `/planner`, `/settings`), shared classes (`/classes`), and university administration (`/university/*`).
+- **Backend API (`backend/`):** Modular FastAPI routers under `backend/app/routers/` backed by domain services in `backend/app/services/`. All endpoints normalize client errors cleanly and enforce JWT, `session_version`, RBAC, and tenant `institution_id` scoping via FastAPI dependencies (`backend/app/dependencies.py`).
+- **Database & Migrations:** Startup checks `EXPECTED_ALEMBIC_HEAD` in `backend/app/main.py` rather than auto-creating unversioned tables; schema changes flow strictly through Alembic migrations (`backend/alembic/versions/0001` through `0026`).
+
+---
+
+## Project Directory Structure
+
+```text
+SyncShift/
+├── .github/workflows/ci.yml           # GitHub Actions CI (migrations, pytest + Redis, frontend test/lint/build)
+├── compose.yaml                       # Local container stack (frontend, backend, Redis 7)
+├── compose.distributed.yaml           # Multi-instance backend + Nginx load balancer + Redis demo topology
+├── Dockerfile                         # Backend FastAPI + Tesseract + Alembic entrypoint image
+├── start.bat / start.sh               # Local convenience launch scripts (Windows / Unix)
+├── README.md
+│
+├── backend/
+│   ├── alembic/versions/              # 26 sequential Alembic schema migrations (0001..0026)
+│   ├── app/
+│   │   ├── config.py                  # Settings loaded from environment variables
+│   │   ├── dependencies.py            # CurrentUser, JWT verification, RBAC & tenant guards
+│   │   ├── main.py                    # FastAPI app, startup checks, middleware, routers
+│   │   ├── models/                    # SQLAlchemy models (User, Institution, InstitutionApprovedEmail, etc.)
+│   │   ├── routers/                   # auth, institution_auth_admin, academic_admin, timetables, students, etc.
+│   │   ├── schemas/                   # Pydantic request/response schemas
+│   │   └── services/                  # oauth_service, email_verification, institution_auth, smart_planner, etc.
+│   ├── requirements.txt
+│   ├── seed_demo.py                   # Idempotent synthetic demo database generator (SSDEMO)
+│   ├── verify_migrations.py           # Fresh SQLite migration + API smoke verification
+│   └── test_*.py                      # Pytest backend security, auth, planning & multi-tenant test suites
+│
+├── app/
+│   ├── app/                           # Next.js App Router pages (login, request-access, settings, student/, university/)
+│   ├── components/                    # Auth, calendar, settings, UI primitives, and workspace components
+│   ├── context/                       # AuthContext & ThemeContext
+│   ├── hooks/                         # Custom hooks (useAuth, etc.)
+│   ├── lib/                           # API client (api.ts), session-policy, timezone & formatting helpers
+│   ├── scripts/                       # Node unit test suites (session.test.mjs, preferences.test.mjs)
+│   ├── Dockerfile                     # Frontend production container image
+│   └── package.json
+│
+└── docs/
+    ├── authentication-flow.md         # Detailed passwordless auth, policies, CSV import & email-change flow
+    ├── oauth-setup.md                 # Google Cloud, Microsoft Entra & SMTP setup instructions
+    ├── demo-testing.md                # Synthetic demo dataset & role verification instructions
+    ├── university-readiness-review.md # Assessment of verified controls and production blockers
+    ├── security.md                    # Security hardening reference
+    └── screenshots/                   # Captured UI screenshots
 ```
 
 ---
 
-## 🔒 Security & Privacy Architecture (N11 Hardened)
-
-SyncShift implements the following security controls; remaining rollout requirements are documented in the readiness review and [authentication flow guide](docs/authentication-flow.md):
-
-1. **Institution-Approved Passwordless Student Auth:** Students sign in via **Continue with Google** or single-use **email magic link / 6-digit OTP** only after an institution administrator approves their email (individually or via transactional CSV roster import). Email registration policy supports both approved personal/institutional emails (default) and strict official-domain-only mode.
-2. **Admin-Controlled Email Changes:** Students cannot directly edit `User.email`. Email changes require verifying ownership of the new address and explicit administrator approval across all affected institutions, with session revocation and audit logging.
-3. **Strict Multi-Tenant Isolation:** Database queries and API dependencies strictly scope data by `institution_id`. Tenant hopping via IDOR is systematically blocked and tested.
-4. **Role-Based Access Control (RBAC):** Hierarchical permissions (`student`, `professor`, `admin`, `super_admin`) enforced via FastAPI dependencies.
-5. **Student Privacy Guardrails:** Personal shifts and private blocks are protected from administrator surveillance. University analytics compute only anonymized, aggregate metrics.
-6. **Governed AI Architecture:** The assistant runs over deterministic internal tools with system prompts enforcing tenant boundaries, role-scoped permissions and validated mutations.
-7. **Robust File & Payload Validation:** Magic-byte sniffing, size limits, and sanitization prevent malicious upload injection.
-
----
-
-## 🛠️ Tech Stack
-
-| Domain | Technology | Description |
-| :--- | :--- | :--- |
-| **Frontend Framework** | **Next.js 16 (App Router)** | React 19, TypeScript, Turbopack, SSR & Static Optimization |
-| **Styling & Design** | **Tailwind CSS + CSS Variables** | Curated dark/light themes, accessible tokens, smooth micro-interactions |
-| **State & Fetching** | **React Context + Native Fetch** | Lightweight, responsive client-side caching with optimistic UI |
-| **Backend API** | **FastAPI (Python 3.11+)** | High-performance async REST API with Pydantic v2 validation |
-| **Database ORM** | **SQLAlchemy 2.0 + Alembic** | Strictly typed relational schema with 26 tracked migration revisions |
-| **Database** | **PostgreSQL / SQLite** | SQLite for rapid local development/testing; PostgreSQL for production |
-| **AI Integration** | **Google Gemini API** | Function-calling LLM architecture integrated with deterministic services |
-| **Testing Suite** | **Pytest + Next.js Build Check** | Automated backend tests + frontend compilation and lint |
-
----
-
-## 🚀 Getting Started
+## Installation and Local Development
 
 ### Prerequisites
-- **Node.js**: v20.9+
-- **Python**: v3.11, 3.12, or 3.13
+- **Python:** `3.11`, `3.12`, or `3.13`
+- **Node.js:** `v20.9+` and `npm`
 - **Git**
+- Optional (for OCR/legacy Word timetable file extraction): `tesseract-ocr` and `antiword`
+- Optional (for distributed rate limiting & containerized stack): Redis 7 or Docker Desktop
 
 ---
 
-### Quick Start (Local Development)
+### Option 1: Windows Setup (PowerShell) — Recommended
 
 #### 1. Clone the repository
-```bash
+```powershell
 git clone https://github.com/HarshChaudhary-cyber/SyncShift.git
 cd SyncShift
 ```
 
-#### 2. Configure Backend
-```bash
+#### 2. Set up and run the Backend
+```powershell
 cd backend
-
-# Create virtual environment
 python -m venv .venv
-
-# Activate virtual environment
-# Windows:
-.venv\Scripts\activate
-# macOS/Linux:
-source .venv/bin/activate
-
-# Install dependencies
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 
-# Run migrations to initialize database (MANDATORY before first start)
-# The application enforces Alembic as the single source of truth and will NOT auto-create tables.
+# Copy environment template and configure values
+Copy-Item .env.example .env
+
+# Run database migrations (mandatory before starting the API)
 alembic upgrade head
 
-# Seed a separate demo database; see docs/demo-testing.md for the full command
-# Set DATABASE_URL=sqlite:///./syncshift-demo.db and a unique JWT_SECRET
-# before migrations, seed and startup (commands in docs/demo-testing.md).
-python seed_demo.py --verify
-
-# Start FastAPI development server
+# Start the FastAPI server
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
-Backend API will be live at `http://127.0.0.1:8000`. Interactive Swagger documentation: `http://127.0.0.1:8000/docs`.
+API docs are available at `http://127.0.0.1:8000/docs`.
 
-#### 3. Configure Frontend
-Open a new terminal:
-```bash
+#### 3. Set up and run the Frontend (new terminal)
+```powershell
 cd app
-
-# Install dependencies
 npm install
 
-# Start Next.js development server
+# Copy frontend environment template
+Copy-Item .env.example .env.local
+
+# Start the Next.js development server
 npm run dev
 ```
-Frontend application will be live at `http://localhost:3000`.
+Open `http://localhost:3000`. On Windows, you can also run `start.bat` from the repository root once dependencies and migrations are prepared.
 
 ---
 
-## 🔐 Demo Login Credentials
-
-| Role | Name | Email | Password |
-| :--- | :--- | :--- | :--- |
-| **University Administrator** | Eleanor Vance | `admin.demo@ssdemo.example` | `SyncAdmin2026!` |
-| **Teacher 1** | Asha Rao | `teacher.one@ssdemo.example` | `SyncTeacher1!2026` |
-| **Teacher 2** | Daniel Carter | `teacher.two@ssdemo.example` | `SyncTeacher2!2026` |
-| **Student 1** | Arjun Mehta | `student.one@ssdemo.example` | `SyncStudent1!2026` |
-| **Student 2** | Meera Shah | `student.two@ssdemo.example` | `SyncStudent2!2026` |
-
-> [!WARNING]
-> These credentials are for the public synthetic demo dataset and local testing only. They are not real email inboxes and must never be used in production. Never use these credentials for a real university or real student data.
-
-### Institutional Details
-- **Demo University:** SyncShift Demo University
-- **Institution code:** `SSDEMO`
-- **Frontend URL:** http://localhost:3000
-- **Backend API:** http://127.0.0.1:8000
-- **API Documentation:** http://127.0.0.1:8000/docs
-
-### Login Instructions
-1. Open the frontend at [http://localhost:3000](http://localhost:3000).
-2. Go to the login page at [http://localhost:3000/login](http://localhost:3000/login).
-3. Enter one of the five email and password combinations from the table above (or enter student enrollment number `00041001` / `00041002` with **SyncShift Demo University** selected).
-4. Verify that the correct role-specific dashboard opens:
-   - **University Administrator (`admin.demo@ssdemo.example`):** Accesses the full university administration portal to manage academic departments, course catalog, sections, room allocations, faculty directory, student directory, timetables, impact analysis simulations, and audit logs.
-   - **Teacher 1 (`teacher.one@ssdemo.example`):** Accesses the Professor Workspace showing assigned Computer Science classes (`CS101`, `CS201`), scheduled lecture sessions, teaching progress, and private lecture preparation tasks.
-   - **Teacher 2 (`teacher.two@ssdemo.example`):** Accesses the Professor Workspace showing assigned Mathematics and Computing classes (`MATH101`, `MATH201`, `CS301`, `EE101`), scheduled labs and lectures, and grading tasks.
-   - **Student 1 (`student.one@ssdemo.example`):** Accesses the Student Portal showing Arjun's synchronized academic calendar (`CS101`, `CS201`, `MATH101`), personal library work shifts, gym sessions, study tasks, and smart planner.
-   - **Student 2 (`student.two@ssdemo.example`):** Accesses the Student Portal showing Meera's synchronized academic calendar (`MATH101`, `MATH201`, `CS301`), personal peer tutoring shifts, and independent course deadlines. Private personal shifts and tasks are strictly isolated between students.
----
-
-## 🧪 Testing & Quality Assurance
-
-SyncShift includes comprehensive automated test coverage for backend services, security hardening, and frontend build verification:
+### Option 2: macOS / Linux Setup
 
 ```bash
-# Run backend test suite against an isolated database
+git clone https://github.com/HarshChaudhary-cyber/SyncShift.git
+cd SyncShift
+
+# Backend
 cd backend
-.venv\Scripts\activate
-pytest --ignore=test_live_docker_scenarios.py --ignore=test_live_image_upload.py
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+cp .env.example .env
+alembic upgrade head
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
 
-# Run frontend unit tests & production build (Turbopack + TypeScript validation)
-cd ../app
+In a second terminal:
+```bash
+cd app
+npm install
+cp .env.example .env.local
+npm run dev
+```
+Or run `./start.sh` from the repository root after initial setup.
+
+---
+
+### Option 3: Docker Compose (Local Demo Topology)
+
+`compose.yaml` starts `frontend` (`:3000`), `backend` (`127.0.0.1:8000`), and `redis` (`127.0.0.1:6379`):
+
+```powershell
+# PowerShell: supply unique non-default secrets (do not commit them)
+$env:JWT_SECRET = (& backend\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))")
+$env:SECRET_KEY = $env:JWT_SECRET
+docker compose up --build
+```
+> Note: `compose.yaml` runs in `ENV=development` with SQLite mounted to a Docker volume; it is intended for local evaluation only, not production deployment.
+
+---
+
+## Environment Variables
+
+Templates are provided at [backend/.env.example](backend/.env.example) and [app/.env.example](app/.env.example). Never commit `.env` or `.env.local` files containing real secrets.
+
+### Backend (`backend/.env`)
+
+| Variable | Example Placeholder | Purpose |
+| :--- | :--- | :--- |
+| `ENV` | `development` | Runtime mode (`development`, `staging`, `production`, `test`) |
+| `DATABASE_URL` | `sqlite:///./syncshift.db` | SQLAlchemy connection URL (SQLite or PostgreSQL) |
+| `JWT_SECRET` | `your_unique_random_secret_min_32_chars` | HMAC signing key for JWTs and keyed OTP hashing (`ENV=production` rejects defaults) |
+| `SECRET_KEY` | `your_unique_random_secret_min_32_chars` | Fallback application secret synchronized with `JWT_SECRET` |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `10080` | JWT lifetime in minutes (default 7 days) |
+| `ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated exact CORS origins |
+| `GOOGLE_CLIENT_ID` | `your_google_web_client_id` | Google OAuth Web client ID for ID-token `aud` verification (no client secret required for the ID-token flow) |
+| `MICROSOFT_CLIENT_ID` | `your_microsoft_application_client_id` | Optional Microsoft Entra application client ID |
+| `MICROSOFT_TENANT_ID` | `common` | Microsoft tenant ID (`common` or specific tenant UUID) |
+| `SMTP_HOST` | `your_smtp_host` | SMTP server host for magic links, OTPs, verification & password resets |
+| `SMTP_PORT` | `587` | SMTP port (`STARTTLS`) |
+| `SMTP_USER` | `your_smtp_username` | SMTP login username |
+| `SMTP_PASS` | `your_smtp_password` | SMTP login password |
+| `SMTP_FROM` | `notifications@syncshift.app` | Sender email address |
+| `EMAIL_VERIFICATION_PUBLIC_URL` | `http://localhost:3000` | Trusted frontend origin used in verification/magic links |
+| `PASSWORD_RESET_PUBLIC_URL` | `http://localhost:3000` | Trusted frontend origin used in password reset links |
+| `RATE_LIMIT_ENABLED` | `false` | Enables Redis rate limiting (`true` recommended with reachable `REDIS_URL`) |
+| `REDIS_URL` | `redis://127.0.0.1:6379/0` | Redis connection URI |
+| `GEMINI_API_KEY` | `your_gemini_api_key` | Optional Google Gemini API key for AI assistant & timetable import |
+| `GEMINI_MODEL` | `gemini-flash-latest` | Gemini model name |
+| `CAPTCHA_ENFORCE` / `CAPTCHA_SECRET_KEY` | `false` / `your_turnstile_secret` | Optional Cloudflare Turnstile enforcement |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | `your_vapid_keys` | Optional Web Push notifications |
+
+### Frontend (`app/.env.local`)
+
+| Variable | Example Placeholder | Purpose |
+| :--- | :--- | :--- |
+| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8000/api/v1` | Backend API base URL |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | `your_google_web_client_id` | Must match `GOOGLE_CLIENT_ID` in `backend/.env` |
+| `NEXT_PUBLIC_MICROSOFT_CLIENT_ID` | `your_microsoft_application_client_id` | Optional Microsoft client ID |
+| `NEXT_PUBLIC_MICROSOFT_TENANT_ID` | `common` | Microsoft tenant setting |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | `your_turnstile_site_key` | Optional Cloudflare Turnstile site key |
+
+See [docs/oauth-setup.md](docs/oauth-setup.md) for Google Cloud authorized JavaScript origin settings and Microsoft Entra redirect URI details (`http://localhost:3000/auth/microsoft/callback`).
+
+---
+
+## Demo and Testing
+
+### Automated Tests & Checks (No External Provider Credentials Required)
+
+Local development and automated test suites run against an isolated temporary SQLite database and mocked OAuth/SMTP/Gemini layers when live credentials are absent.
+
+```powershell
+# Backend migrations & smoke check (from backend/)
+.\.venv\Scripts\python.exe verify_migrations.py
+
+# Backend test suite (excluding live Docker/upload server scripts)
+.\.venv\Scripts\python.exe -m pytest --ignore=test_live_docker_scenarios.py --ignore=test_live_image_upload.py
+
+# Targeted authentication & tenant security suites
+.\.venv\Scripts\python.exe -m pytest test_institution_approved_auth.py test_oauth_endpoints.py test_email_verification.py test_auth_real.py test_university_login.py test_security_hardening_n11.py
+
+# Frontend unit tests, ESLint & production build (from app/)
 npm test
+npm run lint
 npm run build
-
-# Run frontend linting
-npm run lint -- --quiet
 ```
 
-### Test Suite Summary:
-- ✅ **University Foundation & Resources (N1, N2):** Institutions, departments, rooms, terms, courses, sections.
-- ✅ **Student Academics & Constraints (N3):** Profiles, enrollments, preferences, availability.
-- ✅ **Baseline Timetables & Lifecycles (N4, N7):** Drafts, reviews, approvals, atomic publishing.
-- ✅ **Smart Planning & Conflict Algorithms (N5):** Heuristic scheduling, buffer calculations, task allocation.
-- ✅ **Impact Analysis Engine (N6):** Pre-publication simulation of student conflicts, room double-booking, overcapacity.
-- ✅ **Automated Timetable Notifications (N8):** Differential computation, notification deduplication, batch delivery.
-- ✅ **AI Assistant Integration (N9):** Tool execution, prompt sanitization, permission enforcement.
-- ✅ **Institutional Decision Analytics (N10):** Real data aggregation, utilization metrics, risk scoring.
-- ✅ **Security Hardening (N11):** Multi-tenant isolation, IDOR prevention, RBAC enforcement, file upload security.
+On macOS/Linux, activate `.venv/bin/activate` and replace `.\.venv\Scripts\python.exe` with `python`.
+
+- **Automated vs. External Integration Coverage:**
+  - *Automated:* Google token claim/signature validation logic, OAuth rejection & non-auto-linking, OTP/magic-link single-use hashing, cooldowns, lockouts, Option A/B email policies, CSV bulk import validation/rollback, admin email-change approval & session revocation, fail-closed `503` errors when `GOOGLE_CLIENT_ID` or `SMTP_*` are unconfigured, RBAC/IDOR checks, smart planner, analytics, and frontend `node --test` + Next.js TypeScript/Turbopack build.
+  - *Requires Real External Credentials:* Live Google Sign-In popup/token issuance from Google Cloud, live Microsoft Entra login, live SMTP email delivery, and live Gemini API requests.
+
+### Synthetic Local Demo Dataset & Accounts
+
+SyncShift includes a synthetic university seed script (`backend/seed_demo.py`) for local evaluation (`SyncShift Demo University`, code `SSDEMO`) using an isolated database (`backend/syncshift-demo.db`). Follow the full PowerShell setup commands in [docs/demo-testing.md](docs/demo-testing.md).
+
+The following synthetic credentials are intentionally configured solely for local demo evaluation on seeded `syncshift-demo.db` (these are not real email inboxes and must **never** be used in production):
+
+| Role | Demo Email | Demo Password |
+| :--- | :--- | :--- |
+| University Administrator (`super_admin`) | `admin.demo@ssdemo.example` | `SyncAdmin2026!` |
+| Professor 1 | `teacher.one@ssdemo.example` | `SyncTeacher1!2026` |
+| Professor 2 | `teacher.two@ssdemo.example` | `SyncTeacher2!2026` |
+| Student 1 | `student.one@ssdemo.example` | `SyncStudent1!2026` |
+| Student 2 | `student.two@ssdemo.example` | `SyncStudent2!2026` |
+
+> Students on the demo university roster can also test passwordless flows (`Continue with Google` / email verification) once real Google Cloud / SMTP settings are configured, and admins can test `/university/admissions` and `/university/settings` directly.
 
 ---
 
-## 📂 Project Structure
+## Current Project Status and Limitations
 
-```
-SyncShift/
-├── README.md                      # Canonical portfolio documentation
-├── SYNCshift_PROJECT.md           # High-level architecture & milestone tracking master
-├── start.bat / start.sh           # One-click multi-service launch scripts
-│
-├── backend/                       # FastAPI Backend
-│   ├── alembic/                   # Alembic database migrations (26 versions)
-│   ├── seed_demo_data.py          # Canonical demo dataset seed generator
-│   └── app/
-│       ├── config.py              # Environment configuration & settings
-│       ├── dependencies.py        # Auth & tenant resolution dependencies
-│       ├── main.py                # Application entrypoint & middleware
-│       ├── models/                # SQLAlchemy ORM models (Timetable, User, Block, etc.)
-│       ├── routers/               # API endpoints (Auth, Timetables, Assistant, Analytics, etc.)
-│       ├── schemas/               # Pydantic v2 validation schemas
-│       └── services/              # Pure business logic (Conflict, Planning, AI, Analytics)
-│
-└── app/                           # Next.js Frontend (App Router)
-    ├── app/                       # Application route tree
-    │   ├── (auth)/                # Login & registration views
-    │   ├── calendar/              # Unified student schedule week view
-    │   ├── planner/               # Smart study planner interface
-    │   ├── student/               # Student academic course enrollments
-    │   ├── university/            # Institutional portal (Timetables, Resources, Insights)
-    │   └── notifications/         # Notification inbox
-    ├── components/                # Reusable UI components & modals
-    │   ├── assistant/             # SyncShift AI Assistant drawer & chat interface
-    │   ├── calendar/              # Interactive week calendar components
-    │   └── university/            # Timetable grid editor & publish modals
-    ├── context/                   # React authentication & theme contexts
-    └── lib/                       # API client, date utilities, and time helpers
-```
+- **Evaluation/Development Stage:** SyncShift has not been approved by or deployed for a production university. Automated tests do not substitute for an independent security audit, load testing, operational runbooks, backup/restore drills, or institutional data-privacy sign-off.
+- **Unverified Live External Providers:** Real Google OAuth login, Microsoft OAuth login, outbound SMTP email delivery, Gemini API timetable extraction, and Web Push delivery require external provider accounts/credentials not present in CI.
+- **Schema Metadata Parity:** `alembic upgrade head` (`0001`–`0026`) passes cleanly on fresh SQLite databases, but as recorded in [docs/university-readiness-review.md](docs/university-readiness-review.md), some index/type/foreign-key differences between historical migrations and SQLAlchemy metadata remain to be reconciled before production PostgreSQL rollout.
+- **Deprecated AI SDK:** `backend/app/services/gemini_timetable.py` currently imports `google.generativeai`, which emits a deprecation `FutureWarning` in tests and should be migrated to `google.genai`.
+- **Lint & Dependency Hygiene:** `npm run lint` passes with `0` errors alongside pre-existing `@typescript-eslint` / `react-hooks` warnings, and production deployment requires enabling `ENV=production`, HTTPS, Redis-backed rate limiting, unique high-entropy secrets, and managed database backups.
 
 ---
 
-## 🔮 Scope & Real-World Boundaries
+## Roadmap
 
-SyncShift is an advanced portfolio platform demonstrating deep engineering rigor. In keeping with honesty and software integrity:
-- **SIS/ERP Co-existence:** SyncShift is designed to consume from and integrate with university Student Information Systems (SIS); it does not replace core registrar tuition billing or graduation audit systems.
-- **Deterministic AI:** The AI Assistant relies strictly on deterministic backend tools for schedule facts. SyncShift does not allow generative AI to perform unvalidated database writes.
-- **Privacy First:** Student personal work shifts are strictly confidential and never visible to university administrators in raw detail.
+### Completed
+- Multi-tenant university resource modeling (institutions, departments, courses, sections, rooms, terms, faculty assignments)
+- Student unified calendar, shift tracking, travel buffers, conflict detection, and Smart Planner
+- Timetable versioning, pre-publication impact analysis, differential notifications, and institutional analytics
+- Institution-approved passwordless authentication (`Continue with Google` + email OTP/magic-link fallback), Option A/B email policies, CSV student roster import, and administrator-approved email changes
+- GitHub Actions CI covering fresh migrations, backend `pytest` + Redis 7, and frontend tests, ESLint, and production build
+
+### In Progress
+- Live staging verification of external Google Cloud OAuth and authenticated SMTP email delivery with real credentials
+- Incremental cleanup of remaining ESLint warnings and Python library deprecation warnings (`Starlette`/`Pydantic`/`authlib`)
+
+### Planned
+- Migration from `google.generativeai` to the supported `google.genai` SDK
+- Reconciliation migration for remaining SQLAlchemy/Alembic metadata diffs (`alembic check`) and PostgreSQL staging rehearsal
+- Student Information System (SIS) / registrar sync adapters and formal institutional security/accessibility review
 
 ---
 
-## 📜 License
+## Contributing
 
-This project is licensed under the MIT License.
+Contributions are welcome during development:
+
+1. Fork the repository on GitHub.
+2. Create a descriptive branch from `main` (for example, `git checkout -b feat/my-improvement`).
+3. Make focused changes without adding `.env` files, database binaries, or credentials.
+4. Run verification checks before opening a pull request:
+   - Backend: `verify_migrations.py` and `pytest --ignore=test_live_docker_scenarios.py --ignore=test_live_image_upload.py`
+   - Frontend: `npm test`, `npm run lint`, and `npm run build`
+5. Open a pull request against `main` summarizing your changes and test output.
+
+---
+
+## License
+
+No `LICENSE` file is currently present in this repository. All rights remain reserved by the repository author until an explicit license is added.
+
+---
+
+## Contact and Project Links
+
+- **GitHub Repository:** https://github.com/HarshChaudhary-cyber/SyncShift
+- **Issues & Pull Requests:** https://github.com/HarshChaudhary-cyber/SyncShift/issues
+- **Detailed Documentation:**
+  - [Authentication & Approved Registration Architecture](docs/authentication-flow.md)
+  - [OAuth & SMTP Provider Setup](docs/oauth-setup.md)
+  - [Local Demo & Testing Guide](docs/demo-testing.md)
+  - [University Readiness Review](docs/university-readiness-review.md)
