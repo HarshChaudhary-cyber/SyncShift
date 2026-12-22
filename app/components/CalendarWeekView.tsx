@@ -122,7 +122,7 @@ const DEFAULT_DAYS = [
 ];
 
 /** Height in pixels allocated to each hour row */
-const HOUR_HEIGHT_PX = 64;
+const HOUR_HEIGHT_PX = 76;
 
 // ---------------------------------------------------------------------------
 // Pure helper functions

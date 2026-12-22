@@ -21,7 +21,7 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
-.workspace-app svg {
+:where(.workspace-app) svg {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
@@ -801,7 +801,7 @@
 }
 .profile-cover {
   height: 128px;
-  background: linear-gradient(125deg, #2746A8, #3157C8, #0F766E);
+  background: linear-gradient(125deg, #144A41, #1B5E53, #9A6018);
 }
 .profile-identity {
   padding: 0 28px 28px;

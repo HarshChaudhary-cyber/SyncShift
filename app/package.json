@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test scripts/session.test.mjs scripts/preferences.test.mjs",
+    "test": "node --test scripts/session.test.mjs scripts/preferences.test.mjs scripts/frontend-workflows.test.mjs",
     "test:session": "node --test scripts/session.test.mjs",
     "test:preferences": "node --test scripts/preferences.test.mjs"
   },

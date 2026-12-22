@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
@@ -19,12 +20,12 @@ import {
   ChevronDownIcon,
   Bars3Icon,
   XMarkIcon,
+  ClockIcon,
+  LockClosedIcon,
 } from '@heroicons/react/24/outline';
 import Brand from '@/components/ui/Brand';
 import { useThemeContext } from '@/context/ThemeContext';
 import { useCampusReducedMotion } from './useCampusPreferences';
-import type { CampusRole } from './campus-model';
-import CampusIllustration from './CampusIllustration';
 import './landing.css';
 
 type HeroTimetableItem = {
@@ -38,247 +39,158 @@ const HERO_TIMETABLE_DAYS: { day: string; items: HeroTimetableItem[] }[] = [
   {
     day: 'Mon',
     items: [
-      {
-        title: 'CS201 Algorithms',
-        meta: '09:00 – 10:30 · Hall B',
-        kind: 'class' as const,
-      },
-      {
-        title: 'Algorithms Problem Set',
-        meta: '14:00 – 15:30 · Study task',
-        kind: 'study' as const,
-      },
+      { title: 'CS201 Algorithms', meta: '09:00 – 10:30 · Hall B', kind: 'class' },
+      { title: 'Algorithms Problem Set', meta: '14:00 – 15:30 · Study block', kind: 'study' },
     ],
   },
   {
     day: 'Tue',
     items: [
-      {
-        title: 'CS201-B Lab',
-        meta: '14:00 – 15:30 · Lab 3',
-        kind: 'class' as const,
-      },
-      {
-        title: 'Library Circulation Desk',
-        meta: '15:00 – 18:00 · Work shift',
-        kind: 'shift' as const,
-        conflict: true,
-      },
+      { title: 'CS201-B Lab', meta: '14:00 – 15:30 · Lab 3', kind: 'class' },
+      { title: 'Library Circulation Desk', meta: '15:00 – 18:00 · Shift', kind: 'shift', conflict: true },
     ],
   },
   {
     day: 'Wed',
     items: [
-      {
-        title: 'MATH210 Linear Algebra',
-        meta: '10:00 – 11:30 · Room 204',
-        kind: 'class' as const,
-      },
-      {
-        title: 'Exam Prep Block',
-        meta: '16:00 – 17:30 · AI plan',
-        kind: 'study' as const,
-      },
+      { title: 'MATH210 Linear Algebra', meta: '10:00 – 11:30 · Rm 204', kind: 'class' },
+      { title: 'Exam Review Block', meta: '16:00 – 17:30 · Planned', kind: 'study' },
     ],
   },
   {
     day: 'Thu',
     items: [
-      {
-        title: 'Campus Cafe Shift',
-        meta: '12:00 – 16:00 · Work shift',
-        kind: 'shift' as const,
-      },
+      { title: 'Campus Bookstore Shift', meta: '12:00 – 16:00 · Shift', kind: 'shift' },
     ],
   },
 ];
 
-const CORE_BENEFITS = [
+const CORE_FEATURES = [
   {
-    title: 'One unified weekly schedule',
+    title: 'Unified Academic & Personal Calendar',
     description:
-      'Official university classes, assigned teaching sessions, part-time shifts, and study blocks appear together in a single timeline.',
+      'Published university lectures, assigned sections, part-time work shifts, and study deadlines share a single conflict-aware timeline.',
     icon: CalendarDaysIcon,
+    accent: 'indigo',
   },
   {
-    title: 'Automatic conflict & hour checks',
+    title: 'Automated Overlap & Work-Hour Guards',
     description:
-      'Detect overlapping commitments and track weekly work-hour limits before accepting an extra shift or publishing changes.',
+      'SyncShift flags overlapping meetings and tracks weekly employment caps before you commit to extra shifts or reschedule study blocks.',
     icon: ExclamationTriangleIcon,
+    accent: 'amber',
   },
   {
-    title: 'Review-first study planner & AI help',
+    title: 'Review-First Smart Study Planner',
     description:
-      'Request study slot recommendations around your existing calendar and inspect proposed edits before applying anything.',
+      'Break coursework deadlines into realistic sessions inside free calendar windows, inspecting and adjusting every slot before saving.',
+    icon: ClockIcon,
+    accent: 'teal',
+  },
+  {
+    title: 'Ask SyncShift AI Assistant',
+    description:
+      'Query conflicts, room locations, and free study gaps in plain language — while respecting permissions and requiring validation before edits.',
     icon: SparklesIcon,
-  },
-  {
-    title: 'Role & privacy boundaries by design',
-    description:
-      'Personal work shifts and study tasks stay strictly scoped to you while university administrators coordinate shared academic timetables.',
-    icon: ShieldCheckIcon,
+    accent: 'indigo',
   },
 ];
 
-const HOW_IT_WORKS = [
+const WORKFLOW_STEPS = [
   {
     step: '01',
-    title: 'Administrators coordinate structure',
-    description:
-      'Departments, courses, sections, rooms, and academic terms live in one institutional workspace with draft and publish controls.',
+    title: 'Establish institutional structure',
+    description: 'Administrators configure departments, courses, sections, rooms, and academic terms with draft-to-publish controls.',
   },
   {
     step: '02',
-    title: 'Faculty manage assigned teaching',
-    description:
-      'Professors review their assigned sections, publish class events and announcements, and track private preparation tasks separately.',
+    title: 'Coordinate faculty teaching loads',
+    description: 'Professors review assigned sections, post class announcements, manage class events, and organize private preparation tasks.',
   },
   {
     step: '03',
-    title: 'Students see classes automatically',
-    description:
-      'Published timetable updates sync into each enrolled student calendar without manual re-entry or outdated spreadsheets.',
+    title: 'Synchronize student timetables',
+    description: 'Published academic timetable updates flow automatically into enrolled student calendars without manual data entry.',
   },
   {
     step: '04',
-    title: 'Personal time stays protected',
-    description:
-      'Add work shifts, deadlines, and personal blocks around classes while automated conflict and weekly limit checks keep your week sustainable.',
-  },
-];
-
-const ROLE_EXPERIENCES: {
-  id: CampusRole;
-  badge: string;
-  heading: string;
-  summary: string;
-  highlights: string[];
-  boundaryNote: string;
-}[] = [
-  {
-    id: 'student',
-    badge: 'Student experience',
-    heading: 'Balance classes, shifts, and study deadlines.',
-    summary:
-      'Keep published academic timetables locked in place while organizing part-time shifts, personal tasks, and conflict-free study sessions around them.',
-    highlights: [
-      'Published course sections and room locations synced to your calendar',
-      'Weekly work-hour cap tracking with overlap and conflict alerts',
-      'Smart Planner suggestions you preview and approve before saving',
-    ],
-    boundaryNote: 'Private shifts and tasks are visible only to your account.',
-  },
-  {
-    id: 'professor',
-    badge: 'Professor experience',
-    heading: 'Keep lectures, sections, and prep aligned.',
-    summary:
-      'View teaching schedules across assigned sections, post class announcements, manage class events, and maintain personal prep tasks separately.',
-    highlights: [
-      'Assigned teaching schedule across terms, courses, and sections',
-      'Class event drafting, publishing, and lecture progress tracking',
-      'Private task planning kept isolated from student and admin views',
-    ],
-    boundaryNote: 'Teaching permissions follow your verified institutional membership.',
-  },
-  {
-    id: 'administration',
-    badge: 'University administration',
-    heading: 'Plan and publish campus timetables with confidence.',
-    summary:
-      'Manage departments, rooms, faculty loads, enrollments, impact analysis, and versioned timetable publication across one isolated university tenant.',
-    highlights: [
-      'Department, course, section, room, faculty, and term management',
-      'Draft-to-publish timetable workflow with impact analysis checks',
-      'Institutional analytics and role-scoped academic audit logging',
-    ],
-    boundaryNote: 'University administration does not grant access to student work shifts or personal tasks.',
+    title: 'Protect work shifts & study time',
+    description: 'Students add employment shifts and deadlines while conflict checks and weekly hour caps keep personal schedules sustainable.',
   },
 ];
 
 const FAQS = [
   {
-    q: 'How are student, teacher, and administrator roles assigned?',
-    a: 'Public signup creates a personal workspace only and requires email verification. University administrator, professor, and student institutional memberships are assigned separately by authorized university administrators.',
+    q: 'How are student, professor, and administrator roles assigned?',
+    a: 'Public registration creates a personal workspace only and requires email ownership verification. Student, professor, and administrator institutional roles are provisioned and verified separately by authorized university administrators.',
   },
   {
-    q: 'Can university administrators see my work shifts or private study tasks?',
-    a: 'No. Personal work shifts, study tasks, and private calendar blocks are scoped strictly to the owning account. Academic administration views only institutional resources, sections, enrollments, and published academic schedules.',
+    q: 'Can university administrators view student work shifts or private study tasks?',
+    a: 'No. Work shifts, personal calendar blocks, and study tasks belong exclusively to the owning user. University administrators access institutional structure, section rosters, and academic timetables only.',
   },
   {
-    q: 'Does SyncShift require a live AI key to work?',
-    a: 'No. Calendar scheduling, conflict detection, work-hour limits, university timetable publishing, and study planning work directly without an external AI key. When Ask SyncShift AI is configured, proposals still validate conflicts before saving.',
+    q: 'Does SyncShift depend on an external AI key to operate?',
+    a: 'No. Timetabling, weekly calendars, shift tracking, conflict detection, and deterministic study planning all run natively without an AI API key. The conversational AI assistant activates when configured and always validates schedule rules.',
   },
   {
-    q: 'How do official timetable updates appear for students and faculty?',
-    a: 'When administrators publish an approved timetable version, updates reflect in assigned teaching views and enrolled student calendars, paired with in-app and configured notification preferences.',
+    q: 'How are email ownership and sessions secured?',
+    a: 'New email registrations verify ownership via single-use SHA-256 hashed tokens with expiration and rate limiting. Password changes and resets revoke existing active sessions via session-version validation.',
   },
 ];
 
 export default function LandingExperience() {
   const { resolvedTheme, toggleTheme } = useThemeContext();
   const reducedMotion = useCampusReducedMotion();
-  const [activeRole, setActiveRole] = useState<CampusRole>('student');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const roleTabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
 
-  const fadeUp = reducedMotion
+  const reveal = reducedMotion
     ? {}
     : {
-        initial: { opacity: 0, y: 16 },
-        whileInView: { opacity: 1, y: 0 },
-        viewport: { once: true, amount: 0.15 },
-        transition: { duration: 0.4, ease: 'easeOut' as const },
-      };
-
-  const selectedRoleExperience = ROLE_EXPERIENCES.find((item) => item.id === activeRole) ?? ROLE_EXPERIENCES[0];
-
-  const handleRoleKeyDown = (e: React.KeyboardEvent, idx: number) => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault();
-      const next = e.key === 'ArrowRight' ? (idx + 1) % ROLE_EXPERIENCES.length : (idx - 1 + ROLE_EXPERIENCES.length) % ROLE_EXPERIENCES.length;
-      setActiveRole(ROLE_EXPERIENCES[next].id);
-      roleTabRefs.current[next]?.focus();
-    }
-  };
+      initial: { opacity: 0, y: 14 },
+      whileInView: { opacity: 1, y: 0 },
+      viewport: { once: true, amount: 0.15 },
+      transition: { duration: 0.35, ease: 'easeOut' as const },
+    };
 
   return (
-    <div className="ss-landing bg-canvas">
-      <a className="skip-link" href="#main">
-        Skip to content
+    <div className="ss-landing">
+      <a className="ss-skip" href="#main">
+        Skip to main content
       </a>
 
-      {/* Header */}
+      {/* Sticky Navigation Header */}
       <header className="ss-header-wrap">
         <div className="ss-container ss-header">
           <Brand />
 
-          <nav className="ss-nav" aria-label="Main navigation">
-            <a href="#product-overview">Product overview</a>
+          <nav className="ss-nav" aria-label="Primary navigation">
+            <a href="#product">Product</a>
             <a href="#features">Features</a>
             <a href="#how-it-works">How it works</a>
-            <a href="#faq">FAQ</a>
+            <a href="#for-universities">For universities</a>
           </nav>
 
           <div className="ss-header-actions">
             <button
               type="button"
               onClick={toggleTheme}
-              className="btn-icon"
-              aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} mode`}
+              className="ss-icon-btn"
+              aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
             >
               {resolvedTheme === 'dark' ? <SunIcon aria-hidden="true" /> : <MoonIcon aria-hidden="true" />}
             </button>
-            <Link href="/login" className="btn btn-ghost ss-desktop-only">
+            <Link href="/login" className="ss-btn ss-btn-ghost ss-desktop-only">
               Sign in
             </Link>
-            <Link href="/signup" className="btn btn-primary ss-desktop-only">
+            <Link href="/signup" className="ss-btn ss-btn-primary ss-desktop-only">
               Get started
             </Link>
             <button
+              ref={mobileToggleRef}
               type="button"
-              className="btn-icon ss-mobile-only"
+              className="ss-icon-btn ss-mobile-only"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -290,83 +202,97 @@ export default function LandingExperience() {
 
         {mobileMenuOpen && (
           <div className="ss-mobile-menu">
-            <div className="ss-container ss-mobile-menu-inner">
-              <a href="#product-overview" onClick={() => setMobileMenuOpen(false)}>Product overview</a>
+            <nav className="ss-container ss-mobile-menu-inner" aria-label="Mobile navigation">
+              <a href="#product" onClick={() => setMobileMenuOpen(false)}>Product</a>
               <a href="#features" onClick={() => setMobileMenuOpen(false)}>Features</a>
               <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>How it works</a>
+              <a href="#for-universities" onClick={() => setMobileMenuOpen(false)}>For universities</a>
               <a href="#faq" onClick={() => setMobileMenuOpen(false)}>FAQ</a>
               <div className="ss-mobile-menu-ctas">
-                <Link href="/login" className="btn btn-ghost" onClick={() => setMobileMenuOpen(false)}>
+                <Link href="/login" className="ss-btn ss-btn-outline" onClick={() => setMobileMenuOpen(false)}>
                   Sign in
                 </Link>
-                <Link href="/signup" className="btn btn-primary" onClick={() => setMobileMenuOpen(false)}>
+                <Link href="/signup" className="ss-btn ss-btn-primary" onClick={() => setMobileMenuOpen(false)}>
                   Get started
                 </Link>
               </div>
-            </div>
+            </nav>
           </div>
         )}
       </header>
 
       <main id="main">
-        {/* 1. Hero and Product Preview */}
-        <section id="product-overview" className="ss-section ss-hero-section">
+        {/* Hero Composition with Editorial Campus Photography + Floating Product Preview */}
+        <section className="ss-hero-wrap" aria-labelledby="hero-heading">
+          <div className="ss-hero-media" aria-hidden="true">
+            <Image
+              src="/images/campus-hero.webp"
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              className="ss-hero-img"
+            />
+            <div className="ss-hero-scrim" />
+          </div>
+
           <div className="ss-container ss-hero-grid">
             <div className="ss-hero-copy">
-              <span className="ss-eyebrow">Academic &amp; Personal Scheduling Platform</span>
-              <h1 className="ss-hero-title">Connect your university day.</h1>
+              <span className="ss-hero-kicker">Academic &amp; Personal Scheduling Platform</span>
+              <h1 id="hero-heading" className="ss-hero-title">
+                Your university life, perfectly in sync.
+              </h1>
               <p className="ss-hero-subtitle">
-                Classes, teaching schedules, work shifts, and study plans — together in one workspace.
-              </p>
-              <p className="ss-hero-desc">
-                SyncShift brings institutional timetables, faculty sessions, student shifts, and conflict-checked study
-                planning into a single dependable schedule with strict privacy boundaries.
+                Bring academic timetables, teaching schedules, work shifts and study plans together in one intelligent scheduling platform.
               </p>
 
               <div className="ss-hero-ctas">
-                <Link href="/signup" className="btn btn-primary btn-lg">
-                  <span>Explore SyncShift</span>
+                <Link href="/signup" className="ss-btn ss-btn-primary ss-btn-lg">
+                  <span>Get started</span>
                   <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
                 </Link>
-                <Link href="/login" className="btn btn-outline btn-lg">
-                  Sign in
+                <Link href="/login" className="ss-btn ss-btn-hero-secondary ss-btn-lg">
+                  Sign in to workspace
                 </Link>
               </div>
 
-              <div className="ss-hero-meta">
-                <span>Role-based workspaces</span>
-                <span aria-hidden="true">·</span>
-                <span>Email-verified accounts</span>
-                <span aria-hidden="true">·</span>
-                <span>Light &amp; Dark ready</span>
-              </div>
+              <ul className="ss-hero-pillars" aria-label="Platform capabilities">
+                <li>
+                  <CheckCircleIcon className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                  <span>Published university timetables</span>
+                </li>
+                <li>
+                  <CheckCircleIcon className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                  <span>Work-hour &amp; conflict detection</span>
+                </li>
+                <li>
+                  <CheckCircleIcon className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                  <span>Private shifts &amp; study planning</span>
+                </li>
+              </ul>
             </div>
 
-            {/* Product Preview Card */}
-            <div className="ss-preview-card card glass-strong" aria-label="Illustrative weekly schedule product preview">
+            {/* Realistic Product Schedule Overview Preview */}
+            <div className="ss-preview-card" aria-label="Illustrative SyncShift weekly workspace preview">
               <div className="ss-preview-topbar">
                 <div className="ss-preview-title-group">
-                  <CalendarDaysIcon className="w-4 h-4 text-primary-500" aria-hidden="true" />
-                  <span>Weekly Workspace Preview</span>
+                  <CalendarDaysIcon className="w-4 h-4 text-[var(--brand-accent)]" aria-hidden="true" />
+                  <span>Weekly Schedule Overview</span>
                 </div>
-                <span className="badge badge-primary">Illustrative example · Synthetic data</span>
+                <span className="ss-sample-badge">Illustrative preview · Synthetic data</span>
               </div>
 
-              {/* Conflict & Work Cap Insight Banner */}
               <div className="ss-insight-row">
-                <div className="badge badge-rose" style={{ fontSize: '12px', padding: '8px 12px' }}>
+                <div className="ss-conflict-pill">
                   <ExclamationTriangleIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Schedule conflict detected: CS201-B Lab overlaps Tuesday shift by 30m</span>
+                  <span>Overlap alert: CS201-B Lab &amp; Tue Shift (30m)</span>
                 </div>
-                <div className="badge badge-emerald" style={{ fontSize: '12px', padding: '8px 12px' }}>
-                  <span>Work hours: 14h / 20h cap</span>
-                </div>
+                <div className="ss-hours-pill">Work hours: 14h / 20h cap</div>
               </div>
 
-              {/* Weekly Columns */}
               <div className="ss-week-grid">
                 {HERO_TIMETABLE_DAYS.map((col) => (
-                  <div key={col.day} className="ss-week-col card">
+                  <div key={col.day} className="ss-week-col">
                     <div className="ss-week-day">{col.day}</div>
                     <div className="ss-week-items">
                       {col.items.map((item) => (
@@ -389,209 +315,237 @@ export default function LandingExperience() {
               </div>
 
               <div className="ss-preview-legend">
-                <span><i className="ss-dot ss-dot-class" /> University class</span>
+                <span><i className="ss-dot ss-dot-class" /> Class</span>
                 <span><i className="ss-dot ss-dot-shift" /> Work shift</span>
-                <span><i className="ss-dot ss-dot-study" /> Study task</span>
-                <span><i className="ss-dot ss-dot-conflict" /> Conflict alert</span>
+                <span><i className="ss-dot ss-dot-study" /> Study block</span>
+                <span><i className="ss-dot ss-dot-conflict" /> Conflict</span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 2. Core Benefits */}
+        {/* 1. Product Introduction — Photographic Split */}
+        <section id="product" className="ss-section">
+          <div className="ss-container ss-split-intro">
+            <motion.div className="ss-intro-photo-frame" {...reveal}>
+              <Image
+                src="/images/student-study-space.webp"
+                alt="Sunlit university study room with wooden desk, notebooks, and glass seminar space"
+                width={1200}
+                height={800}
+                className="ss-cover-img"
+              />
+            </motion.div>
+
+            <motion.div className="ss-intro-copy" {...reveal}>
+              <span className="ss-eyebrow">Product introduction</span>
+              <h2 className="ss-section-title">Designed for the reality of campus schedules.</h2>
+              <p className="ss-section-desc">
+                Academic terms rarely exist in isolation. Students balance lectures against part-time jobs; professors coordinate seminars alongside preparation and research; administrators keep rooms, faculty, and sections conflict-free.
+              </p>
+              <p className="ss-section-desc">
+                SyncShift separates institutional authority from personal planning privacy — synchronizing university-published schedules while keeping private work shifts and tasks strictly in each user&apos;s own workspace.
+              </p>
+              <div className="ss-intro-stats">
+                <div>
+                  <strong>Role-scoped</strong>
+                  <span>Student, Teaching, and Admin workspaces</span>
+                </div>
+                <div>
+                  <strong>Tenant-isolated</strong>
+                  <span>Strict institution boundaries enforced server-side</span>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* 2. Core Features */}
         <section id="features" className="ss-section ss-section-alt">
           <div className="ss-container">
-            <motion.div className="ss-section-header" {...fadeUp}>
-              <span className="ss-eyebrow">Core benefits</span>
-              <h2 className="ss-section-title">Designed for real campus complexity.</h2>
+            <motion.div className="ss-section-header" {...reveal}>
+              <span className="ss-eyebrow">Core features</span>
+              <h2 className="ss-section-title">Precision scheduling without manual spreadsheets.</h2>
               <p className="ss-section-desc">
-                One system that supports academic structure while keeping individual work shifts and study planning flexible.
+                Every workflow in SyncShift connects back to real conflict checks, institutional timetables, and review-before-apply study plans.
               </p>
             </motion.div>
 
-            <div className="ss-benefits-grid grid-4">
-              {CORE_BENEFITS.map((benefit) => {
-                const Icon = benefit.icon;
+            <div className="ss-features-bento">
+              {CORE_FEATURES.map((feat) => {
+                const Icon = feat.icon;
                 return (
-                  <motion.div key={benefit.title} className="card card-hover glass-strong" {...fadeUp}>
-                    <div className="ss-card-icon" style={{ background: 'var(--gradient-primary)' }}>
-                      <Icon className="w-5 h-5 text-white" aria-hidden="true" />
+                  <motion.article key={feat.title} className="ss-feature-card" {...reveal}>
+                    <div className={`ss-feature-icon ss-icon-${feat.accent}`}>
+                      <Icon className="w-5 h-5" aria-hidden="true" />
                     </div>
-                    <h3 className="ss-card-title">{benefit.title}</h3>
-                    <p className="ss-card-text">{benefit.description}</p>
-                  </motion.div>
+                    <h3>{feat.title}</h3>
+                    <p>{feat.description}</p>
+                  </motion.article>
                 );
               })}
             </div>
           </div>
         </section>
 
-        {/* 3. How SyncShift works */}
-        <section id="how-it-works" className="ss-section">
-          <div className="ss-container">
-            <motion.div className="ss-section-header" {...fadeUp}>
-              <span className="ss-eyebrow">How it works</span>
-              <h2 className="ss-section-title">From institutional timetable to personal week.</h2>
-              <p className="ss-section-desc">
-                Four connected stages ensure students, professors, and administrators always work from accurate schedules.
+        {/* 3 & 4. Student Experience & Professor Experience (Contrasting Two-Column Layout) */}
+        <section className="ss-section">
+          <div className="ss-container ss-two-experiences">
+            <motion.article className="ss-exp-panel" {...reveal}>
+              <div className="ss-exp-tag">
+                <AcademicCapIcon className="w-4 h-4 text-[var(--brand-accent)]" aria-hidden="true" />
+                <span>Student experience</span>
+              </div>
+              <h2 className="ss-exp-title">Stay ahead of classes, shifts, and coursework.</h2>
+              <p className="ss-exp-desc">
+                See published course sections alongside part-time shifts and study blocks in a clear day-by-day and weekly view.
               </p>
+              <ul className="ss-check-list">
+                <li>
+                  <CheckCircleIcon className="w-4 h-4 text-[var(--accent-teal)] shrink-0" aria-hidden="true" />
+                  <span>Automatic class schedule sync from university timetable releases</span>
+                </li>
+                <li>
+                  <CheckCircleIcon className="w-4 h-4 text-[var(--accent-teal)] shrink-0" aria-hidden="true" />
+                  <span>Weekly work-hour cap meter with shift overlap notifications</span>
+                </li>
+                <li>
+                  <CheckCircleIcon className="w-4 h-4 text-[var(--accent-teal)] shrink-0" aria-hidden="true" />
+                  <span>Smart study task splitting with conflict-checked slot previews</span>
+                </li>
+              </ul>
+            </motion.article>
+
+            <motion.article className="ss-exp-panel ss-exp-panel-subtle" {...reveal}>
+              <div className="ss-exp-tag">
+                <BookOpenIcon className="w-4 h-4 text-[var(--accent-teal)]" aria-hidden="true" />
+                <span>Professor experience</span>
+              </div>
+              <h2 className="ss-exp-title">Assigned teaching and preparation in clear focus.</h2>
+              <p className="ss-exp-desc">
+                Access assigned sections, manage class announcements and lecture events, and plan personal grading or research privately.
+              </p>
+              <ul className="ss-check-list">
+                <li>
+                  <CheckCircleIcon className="w-4 h-4 text-[var(--brand-accent)] shrink-0" aria-hidden="true" />
+                  <span>Today&apos;s assigned lectures and recorded teaching progress</span>
+                </li>
+                <li>
+                  <CheckCircleIcon className="w-4 h-4 text-[var(--brand-accent)] shrink-0" aria-hidden="true" />
+                  <span>Draft and published shared class events with section announcements</span>
+                </li>
+                <li>
+                  <CheckCircleIcon className="w-4 h-4 text-[var(--brand-accent)] shrink-0" aria-hidden="true" />
+                  <span>Private calendar &amp; prep tasks isolated from student records</span>
+                </li>
+              </ul>
+            </motion.article>
+          </div>
+        </section>
+
+        {/* 5. University Administration Experience (Full Editorial Photographic Feature) */}
+        <section id="for-universities" className="ss-section ss-section-alt">
+          <div className="ss-container ss-admin-feature">
+            <motion.div className="ss-admin-copy" {...reveal}>
+              <span className="ss-eyebrow">University administration</span>
+              <h2 className="ss-section-title">Publish master timetables with room, faculty, and student impact clarity.</h2>
+              <p className="ss-section-desc">
+                Manage academic departments, courses, sections, instructors, rooms, and student enrollments inside one structured institutional portal.
+              </p>
+              <div className="ss-admin-grid-mini">
+                <div>
+                  <strong>Draft &amp; publish workflow</strong>
+                  <p>Test schedule modifications with room/instructor conflict checks and impact analysis before publishing.</p>
+                </div>
+                <div>
+                  <strong>Governance &amp; audit logs</strong>
+                  <p>Role-gated management actions with full institutional audit history and controlled member invitations.</p>
+                </div>
+              </div>
+              <div className="pt-2">
+                <Link href="/login" className="ss-btn ss-btn-primary">
+                  <span>Access university portal</span>
+                  <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
+                </Link>
+              </div>
             </motion.div>
 
-            <div className="ss-steps-grid grid-4">
-              {HOW_IT_WORKS.map((item) => (
-                <motion.div key={item.step} className="card card-hover glass-strong" {...fadeUp}>
-                  <span className="ss-step-num" style={{ background: 'var(--gradient-primary)' }}>{item.step}</span>
-                  <h3 className="ss-card-title">{item.title}</h3>
-                  <p className="ss-card-text">{item.description}</p>
+            <motion.div className="ss-admin-photo-frame" {...reveal}>
+              <Image
+                src="/images/university-auditorium.webp"
+                alt="Modern university lecture auditorium with warm timber seating and natural clerestory daylight"
+                width={1344}
+                height={756}
+                loading="eager"
+                className="ss-cover-img"
+              />
+            </motion.div>
+          </div>
+        </section>
+
+        {/* 6. How SyncShift Works */}
+        <section id="how-it-works" className="ss-section">
+          <div className="ss-container">
+            <motion.div className="ss-section-header" {...reveal}>
+              <span className="ss-eyebrow">How it works</span>
+              <h2 className="ss-section-title">Four connected steps from catalog to daily calendar.</h2>
+            </motion.div>
+
+            <div className="ss-timeline">
+              {WORKFLOW_STEPS.map((item) => (
+                <motion.div key={item.step} className="ss-timeline-item" {...reveal}>
+                  <span className="ss-step-badge">{item.step}</span>
+                  <h3>{item.title}</h3>
+                  <p>{item.description}</p>
                 </motion.div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* 4, 5, 6. Student, Professor, and University Administration Experiences */}
-        <section id="experiences" className="ss-section ss-section-alt">
-          <div className="ss-container">
-            <motion.div className="ss-section-header" {...fadeUp}>
-              <span className="ss-eyebrow">Role-specific workspaces</span>
-              <h2 className="ss-section-title">Built for students, professors, and administration.</h2>
-              <p className="ss-section-desc">
-                Select a role below to see how SyncShift organizes tools, schedules, and permissions for every member of campus.
-              </p>
-            </motion.div>
-
-            {/* Accessible Interactive Role Switcher */}
-            <div className="ss-role-tabs" role="tablist" aria-label="Workspace roles">
-              {ROLE_EXPERIENCES.map((item, idx) => {
-                const isSelected = activeRole === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    ref={(el) => {
-                      roleTabRefs.current[idx] = el;
-                    }}
-                    type="button"
-                    role="tab"
-                    id={`tab-${item.id}`}
-                    aria-selected={isSelected}
-                    aria-controls={`panel-${item.id}`}
-                    onClick={() => setActiveRole(item.id)}
-                    onKeyDown={(e) => handleRoleKeyDown(e, idx)}
-                    className={`ss-role-tab${isSelected ? ' ss-role-tab-active' : ''}`}
-                  >
-                    {item.id === 'student' ? 'Students' : item.id === 'professor' ? 'Professors' : 'University Administration'}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              id={`panel-${selectedRoleExperience.id}`}
-              role="tabpanel"
-              aria-labelledby={`tab-${selectedRoleExperience.id}`}
-              className="ss-role-showcase card glass-strong"
-            >
-              <div className="ss-role-info">
-                <span className="ss-role-badge">{selectedRoleExperience.badge}</span>
-                <h3 className="ss-role-heading">{selectedRoleExperience.heading}</h3>
-                <p className="ss-role-summary">{selectedRoleExperience.summary}</p>
-                <ul className="ss-role-list">
-                  {selectedRoleExperience.highlights.map((pt) => (
-                    <li key={pt}>
-                      <CheckCircleIcon className="w-5 h-5 text-emerald-500 shrink-0" aria-hidden="true" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="ss-role-boundary">{selectedRoleExperience.boundaryNote}</p>
-              </div>
-
-              <div className="ss-role-visual" aria-hidden="true">
-                <CampusIllustration role={selectedRoleExperience.id} />
-              </div>
-            </div>
-
-            {/* Dedicated 3-column summary cards for Student, Professor, and Administration scanability */}
-            <div className="ss-three-portals grid-3">
-              <article className="card card-hover glass-strong">
-                <div className="ss-portal-label">
-                  <AcademicCapIcon className="w-4 h-4 text-primary-500" aria-hidden="true" />
-                  <span>Student experience</span>
-                </div>
-                <h3 className="ss-card-title">Courses, shifts &amp; smart planning</h3>
-                <p className="ss-card-text">
-                  Track university courses, part-time work shifts, deadlines, conflict alerts, and AI-assisted study blocks in one personal view.
-                </p>
-              </article>
-
-              <article className="card card-hover glass-strong">
-                <div className="ss-portal-label">
-                  <CalendarDaysIcon className="w-4 h-4 text-sky-500" aria-hidden="true" />
-                  <span>Professor experience</span>
-                </div>
-                <h3 className="ss-card-title">Teaching schedule &amp; sections</h3>
-                <p className="ss-card-text">
-                  Manage assigned lectures, section announcements, and class events alongside private preparation tasks without administrative clutter.
-                </p>
-              </article>
-
-              <article className="card card-hover glass-strong">
-                <div className="ss-portal-label">
-                  <BuildingLibraryIcon className="w-4 h-4 text-teal-500" aria-hidden="true" />
-                  <span>University administration</span>
-                </div>
-                <h3 className="ss-card-title">Timetables, impact &amp; audit logs</h3>
-                <p className="ss-card-text">
-                  Configure departments, courses, rooms, and terms, test schedule changes with impact analysis, and publish versioned timetables.
-                </p>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        {/* 7. Privacy, security & FAQ */}
-        <section id="privacy" className="ss-section">
+        {/* 7. Security & Privacy + 8. FAQ */}
+        <section id="faq" className="ss-section ss-section-alt">
           <div className="ss-container ss-privacy-faq-grid">
-            <motion.div className="card card-hover glass-strong ss-privacy-card" {...fadeUp}>
-              <span className="ss-eyebrow">Privacy &amp; security</span>
-              <h2 className="ss-section-title">Clear boundaries across every institution.</h2>
+            <motion.div className="ss-security-box" {...reveal}>
+              <span className="ss-eyebrow">Security &amp; privacy</span>
+              <h2 className="ss-section-title">Built around strict access and data boundaries.</h2>
               <p className="ss-section-desc">
-                Institutional isolation and verified email authentication protect student privacy and university timetable integrity.
+                Academic management never exposes personal employment shifts or private study notes. Every request validates authentication, email verification, and tenant membership on the server.
               </p>
 
-              <ul className="ss-privacy-points">
+              <ul className="ss-security-list">
                 <li>
-                  <ShieldCheckIcon className="w-5 h-5 text-emerald-500 shrink-0" aria-hidden="true" />
+                  <ShieldCheckIcon className="w-5 h-5 text-[var(--accent-teal)] shrink-0" aria-hidden="true" />
                   <div>
-                    <strong>Verified email onboarding</strong>
-                    <p>New email registrations require single-use token verification before sign-in access is granted.</p>
+                    <strong>Single-use email verification</strong>
+                    <p>Registrations require cryptographically hashed verification links before active login is permitted.</p>
                   </div>
                 </li>
                 <li>
-                  <ShieldCheckIcon className="w-5 h-5 text-emerald-500 shrink-0" aria-hidden="true" />
+                  <LockClosedIcon className="w-5 h-5 text-[var(--accent-teal)] shrink-0" aria-hidden="true" />
                   <div>
-                    <strong>Private shift &amp; task isolation</strong>
-                    <p>Student work shifts, personal events, and study tasks are never exposed to administrators or professors.</p>
+                    <strong>Session-version revocation</strong>
+                    <p>Password resets and password changes automatically invalidate earlier access tokens.</p>
                   </div>
                 </li>
                 <li>
-                  <ShieldCheckIcon className="w-5 h-5 text-emerald-500 shrink-0" aria-hidden="true" />
+                  <BuildingLibraryIcon className="w-5 h-5 text-[var(--accent-teal)] shrink-0" aria-hidden="true" />
                   <div>
-                    <strong>Server-side role enforcement</strong>
-                    <p>Every endpoint validates active session version, membership role, and university tenant ownership.</p>
+                    <strong>Multi-university tenant isolation</strong>
+                    <p>Departments, timetables, rosters, and audit logs remain strictly isolated per university.</p>
                   </div>
                 </li>
               </ul>
             </motion.div>
 
-            <div id="faq" className="ss-faq-wrap">
+            <div className="ss-faq-box">
               <span className="ss-eyebrow">Questions</span>
               <h2 className="ss-section-title">Frequently asked questions</h2>
               <div className="ss-faq-list">
                 {FAQS.map((item, idx) => {
                   const isOpen = openFaq === idx;
                   return (
-                    <div key={item.q} className="card ss-faq-item">
+                    <div key={item.q} className="ss-faq-item">
                       <button
                         type="button"
                         aria-expanded={isOpen}
@@ -613,44 +567,65 @@ export default function LandingExperience() {
           </div>
         </section>
 
-        {/* 8. Final CTA */}
-        <section className="ss-section ss-cta-section">
-          <div className="ss-container ss-cta-box card glass-strong" style={{ background: 'var(--gradient-primary)' }}>
-            <div>
-              <h2 className="ss-cta-title" style={{ color: 'white' }}>Ready to bring your week together?</h2>
-              <p className="ss-cta-desc" style={{ color: 'rgba(255,255,255,0.9)' }}>
-                Create a personal account or sign in with your existing university credentials.
-              </p>
-            </div>
-            <div className="ss-cta-actions">
-              <Link href="/signup" className="btn btn-lg" style={{ background: 'white', color: 'var(--primary-600)' }}>
-                <span>Explore SyncShift</span>
-                <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
-              </Link>
-              <Link href="/login" className="btn btn-lg" style={{ background: 'rgba(255,255,255,0.15)', color: 'white', borderColor: 'rgba(255,255,255,0.3)' }}>
-                Sign in
-              </Link>
+        {/* 9. Final CTA */}
+        <section className="ss-final-cta-wrap">
+          <div className="ss-container">
+            <div className="ss-final-cta">
+              <div className="ss-final-cta-bg" aria-hidden="true">
+                <Image
+                  src="/images/campus-hero.webp"
+                  alt=""
+                  fill
+                  loading="eager"
+                  sizes="(max-width: 1200px) 100vw, 1200px"
+                  className="ss-hero-img"
+                />
+                <div className="ss-final-scrim" />
+              </div>
+              <div className="ss-final-cta-content">
+                <h2>Ready to organize your academic term?</h2>
+                <p>
+                  Create a verified account or sign in with your university email or enrollment number.
+                </p>
+                <div className="ss-final-actions">
+                  <Link href="/signup" className="ss-btn ss-btn-primary ss-btn-lg">
+                    <span>Get started</span>
+                    <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
+                  </Link>
+                  <Link href="/login" className="ss-btn ss-btn-hero-secondary ss-btn-lg">
+                    Sign in
+                  </Link>
+                </div>
+              </div>
             </div>
           </div>
         </section>
       </main>
 
-      {/* 9. Footer */}
+      {/* 10. Professional Footer */}
       <footer className="ss-footer">
-        <div className="ss-container ss-footer-inner">
+        <div className="ss-container ss-footer-grid">
           <div className="ss-footer-brand">
             <Brand />
             <p className="ss-footer-note">
-              Academic timetabling, teaching schedules, and private study &amp; shift planning in one workspace.
+              University timetabling, faculty teaching schedules, work-hour conflict protection, and personal study planning in one platform.
             </p>
           </div>
-          <div className="ss-footer-links">
-            <a href="#product-overview">Product overview</a>
-            <a href="#features">Features</a>
-            <a href="#how-it-works">How it works</a>
-            <a href="#faq">FAQ</a>
-            <Link href="/login">Sign in</Link>
-            <Link href="/signup">Create account</Link>
+          <div className="ss-footer-cols">
+            <div>
+              <h4>Platform</h4>
+              <a href="#product">Product overview</a>
+              <a href="#features">Core features</a>
+              <a href="#how-it-works">How it works</a>
+              <a href="#for-universities">For universities</a>
+            </div>
+            <div>
+              <h4>Access</h4>
+              <Link href="/login">Sign in</Link>
+              <Link href="/signup">Create account</Link>
+              <Link href="/verify-email">Email verification</Link>
+              <a href="#faq">FAQ</a>
+            </div>
           </div>
         </div>
       </footer>

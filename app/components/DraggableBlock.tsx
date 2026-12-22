@@ -161,7 +161,7 @@ const DraggableBlock: React.FC<DraggableBlockProps> = ({
         {/* Block content */}
         <div className="flex flex-col min-h-0">
           <div className="flex items-start justify-between gap-1">
-            <span className="font-semibold text-xs leading-tight line-clamp-1">
+            <span className="font-semibold text-xs leading-tight line-clamp-2">
               {block.label}
             </span>
             <div className="flex items-center gap-1 shrink-0">
@@ -205,8 +205,8 @@ const DraggableBlock: React.FC<DraggableBlockProps> = ({
             </span>
           )}
         </div>
-        <div className="text-[10px] font-mono opacity-90 mt-1 shrink-0 flex items-center justify-between">
-          <span>{startLabel} – {endLabel}</span>
+        <div className="text-[10.5px] opacity-90 mt-1 shrink-0 flex items-center justify-between gap-1">
+          <span className="whitespace-nowrap truncate tabular-nums">{startLabel} – {endLabel}</span>
           {block.isOvernight && (
             <span className="text-[9px] text-purple-700 dark:text-purple-300 font-sans font-medium">
               {block.isOvernightFragment === 'spillover' ? 'Part 2' : '+1 day'}

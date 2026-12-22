@@ -240,19 +240,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const { user, logout, error, refreshUser } = useAuthContext();
   const { resolvedTheme, toggleTheme } = useThemeContext();
-  const [isReduced, setIsReduced] = useState(() => isReducedMotionActive(user?.reduced_motion));
+  const [motionOverride, setMotionOverride] = useState<boolean | null>(null);
+  const isReduced = motionOverride ?? isReducedMotionActive(user?.reduced_motion);
 
   useEffect(() => {
-    setIsReduced(isReducedMotionActive(user?.reduced_motion));
     const handleMotionChange = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (typeof detail?.active === 'boolean') {
-        setIsReduced(detail.active);
+        setMotionOverride(detail.active);
       }
     };
     window.addEventListener('syncshift:reduced-motion-change', handleMotionChange);
     return () => window.removeEventListener('syncshift:reduced-motion-change', handleMotionChange);
-  }, [user?.reduced_motion]);
+  }, []);
 
   useEffect(() => {
     if (!mobileOpen) return;

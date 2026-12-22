@@ -1,16 +1,15 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import Image from 'next/image';
+import { motion } from 'framer-motion';
 import {
   AcademicCapIcon,
   BriefcaseIcon,
   SparklesIcon,
   ShieldCheckIcon,
   CalendarDaysIcon,
-  BellIcon,
   ArrowRightIcon,
-  CheckCircleIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { openSyncShiftAssistant } from '@/components/assistant/SyncShiftAssistant';
@@ -19,64 +18,41 @@ interface OnboardingStep {
   id: string;
   title: string;
   description: string;
-  icon: React.ReactNode;
-  gradient: string;
-  action?: {
-    label: string;
-    onClick: () => void;
-  };
+  icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
 const STEPS: OnboardingStep[] = [
   {
     id: 'welcome',
-    title: 'Welcome to SyncShift ✨',
-    description: 'Your university schedule, work shifts, and study plans — all in one beautiful, social-media-inspired feed.',
-    icon: <SparklesIcon className="w-8 h-8" />,
-    gradient: 'var(--grad-primary)',
+    title: 'Welcome to SyncShift',
+    description:
+      'Your unified workspace for university classes, part-time work shifts, and coursework deadlines.',
+    icon: CalendarDaysIcon,
   },
   {
-    id: 'stories',
-    title: 'Story Highlights Bar',
-    description: 'Top of your feed shows Today\'s Classes, Work Shifts, Conflict Alerts, and AI Assistant — just like Instagram Stories. Tap any to dive in.',
-    icon: <CalendarDaysIcon className="w-8 h-8" />,
-    gradient: 'var(--grad-warm)',
+    id: 'conflicts',
+    title: 'Conflict & Work-Hour Guards',
+    description:
+      'SyncShift alerts you immediately when a work shift overlaps a published lecture or approaches your weekly limit.',
+    icon: BriefcaseIcon,
   },
   {
-    id: 'feed',
-    title: 'Instagram-Style Feed',
-    description: 'Your schedule appears as beautiful cards: Up Next countdown, today\'s timeline, and study deadlines — with like, save, and share actions.',
-    icon: <BriefcaseIcon className="w-8 h-8" />,
-    gradient: 'var(--grad-fresh)',
-  },
-  {
-    id: 'ai',
-    title: 'Ask SyncShift AI',
-    description: 'Tap the ✨ button anytime. AI auto-schedules study blocks, resolves conflicts, answers schedule questions, and optimizes your week.',
-    icon: <SparklesIcon className="w-8 h-8" />,
-    gradient: 'var(--grad-ocean)',
-    action: {
-      label: 'Try AI Assistant',
-      onClick: () => openSyncShiftAssistant(),
-    },
+    id: 'planner',
+    title: 'Review-First Study Planner & AI',
+    description:
+      'Ask SyncShift or Smart Planner to propose study blocks around your fixed commitments before confirming changes.',
+    icon: SparklesIcon,
+    actionLabel: 'Open AI Assistant',
+    onAction: () => openSyncShiftAssistant(),
   },
   {
     id: 'privacy',
-    title: 'Privacy by Design',
-    description: 'Your work shifts, study tasks, and personal blocks are visible ONLY to you. University admins see only academic data — never your private life.',
-    icon: <ShieldCheckIcon className="w-8 h-8" />,
-    gradient: 'var(--grad-sunset)',
-  },
-  {
-    id: 'complete',
-    title: 'You\'re All Set! 🎉',
-    description: 'Explore your feed, import your timetable, add events, and let AI keep your week running smoothly.',
-    icon: <CheckCircleIcon className="w-8 h-8 text-emerald-500" />,
-    gradient: 'var(--grad-primary)',
-    action: {
-      label: 'Start Exploring',
-      onClick: () => {},
-    },
+    title: 'Private Planning Boundaries',
+    description:
+      'Official university classes are managed by academic staff. Your personal work shifts and tasks remain strictly visible only to you.',
+    icon: ShieldCheckIcon,
   },
 ];
 
@@ -89,28 +65,28 @@ export default function OnboardingFlow({
 }) {
   const [currentStep, setCurrentStep] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
-  const [completed, setCompleted] = useState(false);
 
-  // Check if user has seen onboarding
   useEffect(() => {
-    const hasSeen = localStorage.getItem('syncshift-onboarding-v2');
+    const hasSeen =
+      typeof window !== 'undefined' &&
+      (localStorage.getItem('syncshift-onboarding-v3') || localStorage.getItem('syncshift-onboarding-v2'));
     if (!hasSeen) {
-      setTimeout(() => setIsOpen(true), 500);
-    } else {
-      setCompleted(true);
+      const timer = setTimeout(() => setIsOpen(true), 450);
+      return () => clearTimeout(timer);
     }
   }, []);
 
   const handleClose = useCallback(() => {
     setIsOpen(false);
-    localStorage.setItem('syncshift-onboarding-v2', 'true');
-    setCompleted(true);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('syncshift-onboarding-v3', 'true');
+    }
     onComplete?.();
   }, [onComplete]);
 
   const handleNext = useCallback(() => {
     if (currentStep < STEPS.length - 1) {
-      setCurrentStep(currentStep + 1);
+      setCurrentStep((prev) => prev + 1);
     } else {
       handleClose();
     }
@@ -118,176 +94,113 @@ export default function OnboardingFlow({
 
   const handlePrev = useCallback(() => {
     if (currentStep > 0) {
-      setCurrentStep(currentStep - 1);
+      setCurrentStep((prev) => prev - 1);
     }
   }, [currentStep]);
 
+  if (!isOpen) return null;
+
   const step = STEPS[currentStep];
+  const Icon = step.icon;
   const progress = ((currentStep + 1) / STEPS.length) * 100;
 
-  if (!isOpen || completed) return null;
-
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="onboarding-title"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[var(--bg-overlay)] backdrop-blur-xs"
       onClick={handleClose}
     >
-      {/* Backdrop */}
       <motion.div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={(e) => e.stopPropagation()}
-      />
-
-      {/* Modal */}
-      <motion.div
-        className="relative w-full max-w-lg bg-[var(--bg-card)] rounded-3xl overflow-hidden shadow-2xl border border-[var(--border-color)]"
-        initial={{ opacity: 0, scale: 0.92, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.92, y: 20 }}
-        transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: 'easeOut' }}
+        className="relative w-full max-w-md bg-[var(--bg-card)] rounded-2xl overflow-hidden shadow-xl border border-[var(--border-color)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Progress Bar */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-[var(--border-subtle)]">
-          <motion.div
-            className="h-full bg-gradient-primary"
-            initial={{ width: 0 }}
-            animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.4, ease: 'easeOut' }}
+        <div className="h-1 bg-[var(--bg-secondary)]">
+          <div
+            className="h-full bg-[var(--accent-primary)] transition-all duration-300"
+            style={{ width: `${progress}%` }}
           />
         </div>
 
-        {/* Close Button */}
-        <button
-          onClick={handleClose}
-          className="absolute top-4 right-4 z-10 p-1.5 rounded-xl bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-          aria-label="Close onboarding"
-        >
-          <XMarkIcon className="w-5 h-5" />
-        </button>
-
-        {/* Content */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={step.id}
-            initial={{ opacity: 0, x: 30 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -30 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
-            className="p-8 text-center"
-          >
-            {/* Icon */}
-            <motion.div
-              initial={{ scale: 0, rotate: -180 }}
-              animate={{ scale: 1, rotate: 0 }}
-              transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.1 }}
-              className="inline-flex items-center justify-center w-20 h-20 rounded-2xl mb-6"
-              style={{ background: step.gradient }}
+        <div className="relative h-32 w-full bg-[var(--bg-secondary)] overflow-hidden">
+          <Image
+            src="/images/student-study-space.webp"
+            alt="University workspace desk"
+            fill
+            sizes="460px"
+            className="object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-card)] via-[var(--bg-card)]/25 to-black/25" />
+          {showSkip && (
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close orientation"
+              className="absolute top-3 right-3 w-8 h-8 rounded-lg bg-[var(--bg-card)]/90 text-[var(--text-primary)] flex items-center justify-center border border-[var(--border-color)] cursor-pointer"
             >
-              <span className="text-white">{step.icon}</span>
-            </motion.div>
+              <XMarkIcon className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
-            {/* Title */}
-            <motion.h2
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="text-2xl font-bold text-[var(--text-primary)] mb-3"
+        <div className="p-6 space-y-5">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] text-[var(--brand-accent)] flex items-center justify-center shrink-0">
+              <Icon className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Step {currentStep + 1} of {STEPS.length}
+              </span>
+              <h2 id="onboarding-title" className="text-lg font-bold text-[var(--text-primary)]">
+                {step.title}
+              </h2>
+            </div>
+          </div>
+
+          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+            {step.description}
+          </p>
+
+          {step.actionLabel && step.onAction && (
+            <button
+              type="button"
+              onClick={() => {
+                step.onAction?.();
+                handleClose();
+              }}
+              className="btn btn-secondary btn-sm w-full"
             >
-              {step.title}
-            </motion.h2>
+              <AcademicCapIcon className="w-4 h-4" aria-hidden="true" />
+              <span>{step.actionLabel}</span>
+            </button>
+          )}
 
-            {/* Description */}
-            <motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-              className="text-[var(--text-secondary)] leading-relaxed mb-8 max-w-sm mx-auto"
+          <div className="flex items-center justify-between pt-2 border-t border-[var(--border-color)]">
+            <button
+              type="button"
+              onClick={handlePrev}
+              disabled={currentStep === 0}
+              className="btn btn-secondary btn-sm"
             >
-              {step.description}
-            </motion.p>
+              Back
+            </button>
 
-            {/* Action Button */}
-            {step.action && (
-              <motion.button
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: 0.4 }}
-                onClick={() => {
-                  step.action?.onClick();
-                  if (step.id !== 'ai') handleNext();
-                }}
-                className="w-full px-6 py-3.5 rounded-2xl font-bold text-white transition-all"
-                style={{ background: step.gradient }}
-              >
-                {step.action.label}
-              </motion.button>
-            )}
-
-            {/* Navigation */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.5 }}
-              className="flex items-center justify-between gap-4 mt-8 pt-6 border-t border-[var(--border-subtle)]"
+            <button
+              type="button"
+              onClick={handleNext}
+              className="btn btn-primary btn-sm"
             >
-              <button
-                onClick={handlePrev}
-                disabled={currentStep === 0}
-                className="flex-1 px-4 py-2.5 rounded-xl font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Back
-              </button>
-
-              {showSkip && currentStep < STEPS.length - 1 && (
-                <button
-                  onClick={handleClose}
-                  className="px-4 py-2.5 rounded-xl font-semibold text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] transition-colors"
-                >
-                  Skip
-                </button>
-              )}
-
-              <button
-                onClick={handleNext}
-                className="flex-1 px-4 py-2.5 rounded-xl font-bold text-white transition-all"
-                style={{ background: step.gradient }}
-              >
-                {currentStep === STEPS.length - 1 ? 'Get Started' : 'Next'}
-                <ArrowRightIcon className="w-4 h-4 ml-1.5" />
-              </button>
-            </motion.div>
-
-            {/* Step Indicators */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.6 }}
-              className="flex items-center justify-center gap-2 mt-6"
-            >
-              {STEPS.map((_, i) => (
-                <motion.span
-                  key={i}
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 0.6 + i * 0.05, type: 'spring' }}
-                  className={`w-2 h-2 rounded-full transition-all ${
-                    i === currentStep
-                      ? 'w-6 bg-[var(--brand)]'
-                      : 'bg-[var(--border-color)]'
-                  }`}
-                />
-              ))}
-            </motion.div>
-          </motion.div>
-        </AnimatePresence>
+              <span>{currentStep === STEPS.length - 1 ? 'Start using SyncShift' : 'Next'}</span>
+              <ArrowRightIcon className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       </motion.div>
-    </motion.div>
+    </div>
   );
 }

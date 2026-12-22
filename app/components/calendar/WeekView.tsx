@@ -18,6 +18,7 @@ import { BlockOut } from '@/lib/api';
 import DayColumn from './DayColumn';
 import TimeGutter from './TimeGutter';
 import ClientOnlyDnd from '@/components/ClientOnlyDnd';
+import { resolveMobileDayIndex } from '@/lib/frontend-helpers.mjs';
 
 interface WeekViewProps {
   onBlockClick: (block: BlockOut) => void;
@@ -27,7 +28,7 @@ interface WeekViewProps {
 
 const START_HOUR = 6;
 const END_HOUR = 22;
-const HOUR_HEIGHT = 60;
+const HOUR_HEIGHT = 76;
 
 const ALL_DAYS_MONDAY = [
   { index: 1, name: 'Monday', short: 'Mon' },
@@ -143,6 +144,19 @@ export default function WeekView({ onBlockClick, onSlotClick, onReplanStudy }: W
   const activeDays = viewMode === '5day' ? allDays.slice(0, 5) : allDays;
   const todayStr = getTodayDateStr(timezone);
 
+  const [mobileDayIdx, setMobileDayIdx] = useState<number>(() => {
+    const todayMatch = activeDays.find((d, i) => format(addDays(baseDate, i), 'yyyy-MM-dd') === todayStr);
+    return todayMatch ? todayMatch.index : activeDays[0]?.index ?? 1;
+  });
+  const [showMobileGrid, setShowMobileGrid] = useState(false);
+
+  const resolvedMobileDayIdx = resolveMobileDayIndex(activeDays, mobileDayIdx);
+  const selectedMobileDayPos = Math.max(0, activeDays.findIndex((d) => d.index === resolvedMobileDayIdx));
+  const selectedMobileDay = activeDays[selectedMobileDayPos] || activeDays[0];
+  const selectedMobileBlocks = blocks
+    .filter((b) => b.day_of_week === selectedMobileDay?.index && !b.deleted)
+    .sort((a, b) => a.start_time.localeCompare(b.start_time));
+
   return (
     <ClientOnlyDnd>
       <DndContext
@@ -150,43 +164,148 @@ export default function WeekView({ onBlockClick, onSlotClick, onReplanStudy }: W
         onDragStart={(e) => setActiveDragBlock(e.active.data.current?.block || null)}
         onDragEnd={handleDragEnd}
       >
-        <div className="w-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl shadow-xl overflow-hidden flex flex-col text-[var(--text-primary)] transition-all">
-          {/* Calendar Toolbar Legend */}
+        <div className="w-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl shadow-sm overflow-hidden flex flex-col text-[var(--text-primary)] transition-all">
           <div className="px-4 py-2.5 border-b border-[var(--border-color)] bg-[var(--bg-secondary)] flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-4">
               <span className="font-bold text-[var(--text-muted)] text-[11px] uppercase tracking-wider">
-                Event Categories:
+                Categories:
               </span>
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-xs shadow-blue-500/50" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--event-class)]" />
                 <span className="font-semibold text-[var(--class-text)]">Class</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--event-shift)]" />
                 <span className="font-semibold text-[var(--shift-text)]">Work Shift</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-purple-500 shadow-xs shadow-purple-500/50" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--event-study)]" />
                 <span className="font-semibold text-[var(--study-text)]">Study</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-xs shadow-rose-500/50 animate-pulse" />
-                <span className="font-bold text-rose-600 dark:text-rose-400">
-                  Conflict
-                </span>
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--event-conflict)]" />
+                <span className="font-bold text-[var(--status-danger-text)]">Conflict</span>
               </div>
             </div>
 
-            <div className="text-[11px] text-[var(--text-muted)] hidden sm:block">
+            <div className="text-[11px] text-[var(--text-muted)] hidden md:block">
               Click empty slot to add · Drag to reschedule · Drag bottom to resize
             </div>
+            <button
+              type="button"
+              onClick={() => setShowMobileGrid((prev) => !prev)}
+              className="md:hidden text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
+            >
+              {showMobileGrid ? 'Switch to day agenda' : 'View scrollable grid'}
+            </button>
           </div>
 
-          {/* Horizontal scroll container on mobile/tablet */}
-          <div className="calendar-scroll overflow-x-auto w-full min-w-0" tabIndex={0} role="region" aria-label="Weekly calendar, scroll horizontally for more days">
+          {!showMobileGrid && selectedMobileDay && (
+            <div className="md:hidden p-3 space-y-3">
+              <div className="grid grid-cols-7 gap-1 bg-[var(--bg-secondary)] p-1 rounded-xl">
+                {activeDays.map((d, i) => {
+                  const dayDate = addDays(baseDate, i);
+                  const dateIso = format(dayDate, 'yyyy-MM-dd');
+                  const isToday = dateIso === todayStr;
+                  const isSelected = d.index === selectedMobileDay.index;
+                  const hasBlocks = blocks.some((b) => b.day_of_week === d.index && !b.deleted);
+                  return (
+                    <button
+                      key={d.index}
+                      type="button"
+                      onClick={() => setMobileDayIdx(d.index)}
+                      className={`py-2 px-1 rounded-lg flex flex-col items-center gap-0.5 text-center transition cursor-pointer ${
+                        isSelected
+                          ? 'bg-[var(--accent-primary)] text-white shadow-xs'
+                          : isToday
+                          ? 'bg-[var(--bg-card)] text-[var(--brand-accent)] font-semibold'
+                          : 'text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      <span className="text-[10px] uppercase">{d.short}</span>
+                      <span className="text-xs font-bold">{format(dayDate, 'd')}</span>
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          hasBlocks
+                            ? isSelected
+                              ? 'bg-white'
+                              : 'bg-[var(--brand-accent)]'
+                            : 'bg-transparent'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between px-1">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  {selectedMobileDay.name}, {format(addDays(baseDate, selectedMobileDayPos), 'MMM d')}
+                </h3>
+                {onSlotClick && (
+                  <button
+                    type="button"
+                    onClick={() => onSlotClick(selectedMobileDay.index, '09:00', '10:00')}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    + Add block
+                  </button>
+                )}
+              </div>
+
+              {selectedMobileBlocks.length === 0 ? (
+                <div className="py-8 px-4 text-center rounded-xl border border-dashed border-[var(--border-color)] bg-[var(--bg-primary)]">
+                  <p className="text-xs font-medium text-[var(--text-secondary)]">No events scheduled on this day.</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {selectedMobileBlocks.map((block) => {
+                    const hasConflict = conflicts.some(
+                      (c) => c.block_a_id === block.id || c.block_b_id === block.id
+                    );
+                    const toneBorder = hasConflict
+                      ? 'border-l-[var(--event-conflict)] bg-[var(--status-danger-bg)]'
+                      : block.type === 'shift'
+                      ? 'border-l-[var(--event-shift)] bg-[var(--bg-primary)]'
+                      : block.type === 'study'
+                      ? 'border-l-[var(--event-study)] bg-[var(--bg-primary)]'
+                      : 'border-l-[var(--event-class)] bg-[var(--bg-primary)]';
+                    return (
+                      <button
+                        key={block.id}
+                        type="button"
+                        onClick={() => onBlockClick(block)}
+                        className={`w-full text-left rounded-xl border border-[var(--border-color)] border-l-4 ${toneBorder} p-3 space-y-1 cursor-pointer`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                            {block.title}
+                          </span>
+                          <span className="text-[11px] font-medium uppercase text-[var(--text-muted)] shrink-0">
+                            {hasConflict ? 'Conflict' : block.type}
+                          </span>
+                        </div>
+                        <div className="text-xs text-[var(--text-secondary)]">
+                          {block.start_time.slice(0, 5)} – {block.end_time.slice(0, 5)}
+                          {block.location ? ` · ${block.location}` : ''}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div
+            className={`${showMobileGrid ? 'block' : 'hidden md:block'} calendar-scroll overflow-x-auto w-full min-w-0`}
+            tabIndex={0}
+            role="region"
+            aria-label="Weekly calendar, scroll horizontally for more days"
+          >
             <div
               style={{
-                minWidth: viewMode === '5day' ? '680px' : '900px',
+                minWidth: viewMode === '5day' ? '760px' : '1020px',
               }}
               className="flex"
             >
