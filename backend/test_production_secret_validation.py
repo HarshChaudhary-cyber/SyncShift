@@ -71,3 +71,13 @@ def test_health_endpoints_return_minimal_ok():
         assert resp.json() == {"status": "ok"}
         assert resp.headers.get("X-Content-Type-Options") == "nosniff"
         assert resp.headers.get("X-Frame-Options") == "DENY"
+
+
+def test_postgresql_url_normalization_uses_psycopg2():
+    """Bare postgres:// and postgresql:// URLs normalize to postgresql+psycopg2:// cleanly."""
+    from app.database import normalize_database_url
+
+    assert normalize_database_url("postgresql://u:p@host:5432/db") == "postgresql+psycopg2://u:p@host:5432/db"
+    assert normalize_database_url("postgres://u:p@host:5432/db") == "postgresql+psycopg2://u:p@host:5432/db"
+    assert normalize_database_url("postgresql+psycopg2://u:p@host:5432/db") == "postgresql+psycopg2://u:p@host:5432/db"
+    assert normalize_database_url("sqlite:///./syncshift.db") == "sqlite:///./syncshift.db"

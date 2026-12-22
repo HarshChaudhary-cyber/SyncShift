@@ -4,13 +4,25 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.config import settings
 
+
+def normalize_database_url(url: str) -> str:
+    """Ensure bare PostgreSQL URLs use the installed psycopg2 driver (SQLAlchemy 2.1+ compatibility)."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg2://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://"):]
+    return url
+
+
+_database_url = normalize_database_url(settings.DATABASE_URL)
+
 # Configure engine with SQLite compatibility for tests/dev fallback
 connect_args = {}
-if settings.DATABASE_URL.startswith("sqlite"):
+if _database_url.startswith("sqlite"):
     connect_args["check_same_thread"] = False
 
 engine = create_engine(
-    settings.DATABASE_URL,
+    _database_url,
     connect_args=connect_args,
     pool_pre_ping=True,
 )
