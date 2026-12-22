@@ -30,10 +30,10 @@ from app.database import SessionLocal, engine
 from app.models import User, Institution, Department, AcademicTerm, AcademicCourse, AcademicSection, SectionEnrollment, Timetable, TimetableVersion, CourseMeeting
 from app.models.time_block import TimeBlock
 with SessionLocal() as db:
-    db.execute(text("INSERT INTO users (email, name) VALUES ('legacy@example.test', 'Existing learner')"))
-    user = SimpleNamespace(id=db.execute(text('SELECT last_insert_rowid()')).scalar())
-    db.execute(text("INSERT INTO institutions (name, code, timezone, is_active) VALUES ('Existing university', 'OLD', 'Europe/London', 1)"))
-    institution = SimpleNamespace(id=db.execute(text('SELECT last_insert_rowid()')).scalar())
+    user_id = db.execute(text("INSERT INTO users (email, name) VALUES ('legacy@example.test', 'Existing learner') RETURNING id")).scalar()
+    user = SimpleNamespace(id=user_id)
+    inst_id = db.execute(text("INSERT INTO institutions (name, code, timezone, is_active) VALUES ('Existing university', 'OLD', 'Europe/London', TRUE) RETURNING id")).scalar()
+    institution = SimpleNamespace(id=inst_id)
     department = Department(institution_id=institution.id,name='Design',code='DES'); db.add(department); db.flush()
     term = AcademicTerm(institution_id=institution.id,name='Fall',academic_year='2026-2027',start_date=date(2026,9,1),end_date=date(2026,12,31)); db.add(term); db.flush()
     course = AcademicCourse(institution_id=institution.id,department_id=department.id,code='DES1',name='Design'); db.add(course); db.flush()

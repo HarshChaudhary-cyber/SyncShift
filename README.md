@@ -152,6 +152,7 @@ SyncShift/
 ├── .github/workflows/ci.yml           # GitHub Actions CI (migrations, pytest + Redis, frontend test/lint/build)
 ├── compose.yaml                       # Local container stack (frontend, backend, Redis 7)
 ├── compose.distributed.yaml           # Multi-instance backend + Nginx load balancer + Redis demo topology
+├── compose.production.example.yaml    # Reference production-like Compose topology (PostgreSQL 16, Redis 7, healthchecks)
 ├── Dockerfile                         # Backend FastAPI + Tesseract + Alembic entrypoint image
 ├── start.bat / start.sh               # Local convenience launch scripts (Windows / Unix)
 ├── README.md
@@ -395,7 +396,8 @@ The following synthetic credentials are intentionally configured solely for loca
 - Timetable versioning, pre-publication impact analysis, differential notifications, and institutional analytics
 - Institution-approved passwordless authentication (`Continue with Google` + email OTP/magic-link fallback), Option A/B email policies, CSV student roster import, and administrator-approved email changes
 - Migrated Gemini timetable extraction and assistant tool calling to the supported `google-genai` SDK
-- GitHub Actions CI covering fresh migrations, backend `pytest` + Redis 7, and frontend tests, ESLint, and production build
+- GitHub Actions CI covering SQLite + PostgreSQL 16 migrations, backend `pytest` + Redis 7, and frontend tests, ESLint, and production build
+- Reference production-like Docker Compose topology (`compose.production.example.yaml`), `/health` probe, and focused security findings report (`docs/security-findings-report.md`)
 
 ### In Progress
 - Live staging verification of external Google Cloud OAuth and authenticated SMTP email delivery with real credentials
@@ -423,7 +425,9 @@ Contributions are welcome during development:
 
 ## License
 
-No `LICENSE` file is currently present in this repository. All rights remain reserved by the repository author until an explicit license is added.
+No `LICENSE` file is currently present in this repository. All rights remain reserved by the repository author until an explicit license is chosen and added.
+
+> **Maintainer reminder:** Choose an appropriate software license (for example, MIT, Apache-2.0, or proprietary internal license) and commit a root `LICENSE` file before publishing releases or accepting external distribution.
 
 ---
 
@@ -436,4 +440,5 @@ No `LICENSE` file is currently present in this repository. All rights remain res
   - [OAuth & SMTP Provider Setup](docs/oauth-setup.md)
   - [Local Demo & Testing Guide](docs/demo-testing.md)
   - [Production-Readiness Checklist & Real-Provider Test Plan](docs/production-readiness-checklist.md)
+  - [Security Findings & Architecture Review Report](docs/security-findings-report.md)
   - [University Readiness Review](docs/university-readiness-review.md)

@@ -57,3 +57,27 @@ def test_production_accepts_secure_secret():
     assert s.JWT_SECRET == secure_secret
     # SECRET_KEY should automatically synchronize if left default
     assert s.SECRET_KEY == secure_secret
+
+
+def test_health_endpoints_return_minimal_ok():
+    """Health probes return minimal ok payload with security headers and no secret leakage."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    for path in ("/health", "/api/v1/health"):
+        resp = client.get(path)
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "ok"}
+        assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+        assert resp.headers.get("X-Frame-Options") == "DENY"
+
+
+def test_postgresql_url_normalization_uses_psycopg2():
+    """Bare postgres:// and postgresql:// URLs normalize to postgresql+psycopg2:// cleanly."""
+    from app.database import normalize_database_url
+
+    assert normalize_database_url("postgresql://u:p@host:5432/db") == "postgresql+psycopg2://u:p@host:5432/db"
+    assert normalize_database_url("postgres://u:p@host:5432/db") == "postgresql+psycopg2://u:p@host:5432/db"
+    assert normalize_database_url("postgresql+psycopg2://u:p@host:5432/db") == "postgresql+psycopg2://u:p@host:5432/db"
+    assert normalize_database_url("sqlite:///./syncshift.db") == "sqlite:///./syncshift.db"

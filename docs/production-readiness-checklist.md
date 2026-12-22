@@ -64,3 +64,27 @@ SyncShift must not be used in production until all items below are implemented a
 13. **Privacy & Data-Retention Policies:** Publish institutional privacy notices (especially covering AI assistant/timetable uploads to Google Gemini), define retention schedules for `audit_logs`, `ai_import_logs`, and expired challenges, and verify `/api/v1/privacy/export` & account deletion workflows under institutional compliance rules (FERPA/GDPR as applicable).
 14. **Institutional Onboarding Governance:** Define super-admin bootstrap (`bootstrap_super_admin.py`) and account recovery (`setup_account_password.py`) operator runbooks, including identity-verification SOPs before approving email changes or manual password resets.
 15. **Disaster Recovery:** Document RTO/RPO targets, rollback steps (application version + snapshot restore rather than destructive migration downgrades), secret rotation runbooks, and on-call escalation contacts.
+
+---
+
+## Part 3: Reference Infrastructure, Backup & Rollback Procedures
+
+A reference production-like topology is provided in [compose.production.example.yaml](../compose.production.example.yaml) (keeping [compose.yaml](../compose.yaml) intact for local evaluation):
+
+### Backup & Restore (PostgreSQL)
+```bash
+# Logical backup (compress & encrypt before off-host storage)
+docker compose -f compose.production.example.yaml exec -T postgres \
+  pg_dump -U syncshift -d syncshift --format=custom > syncshift_$(date +%Y%m%d_%H%M%S).dump
+
+# Restore to a clean target database after verification
+docker compose -f compose.production.example.yaml exec -T postgres \
+  pg_restore -U syncshift -d syncshift --clean --if-exists < syncshift_YYYYMMDD_HHMMSS.dump
+```
+
+### Deployment & Rollback Order
+1. Take a verified PostgreSQL snapshot/dump before deploying.
+2. Run pre-deploy migrations as an isolated single task:
+   `docker compose -f compose.production.example.yaml run --rm db-migrate`
+3. Roll updated `backend` and `frontend` containers behind HTTPS proxy, verifying `GET /health` returns `200 {"status": "ok"}`.
+4. To roll back a release that introduced schema changes, restore the pre-deploy database backup alongside redeploying the previous image tags rather than running unverified `alembic downgrade` steps against live data.
