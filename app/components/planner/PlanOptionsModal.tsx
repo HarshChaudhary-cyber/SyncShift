@@ -34,9 +34,9 @@ export default function PlanOptionsModal({
 
   return (
     <div className="viewport-overlay fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-sm overflow-y-auto">
-      <div className="viewport-dialog relative w-full max-w-4xl bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div role="dialog" aria-modal="true" className="viewport-dialog relative w-full max-w-4xl bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl shadow-2xl overflow-hidden flex flex-col flex-nowrap max-h-[92vh]">
         {/* Modal Header */}
-        <div className="px-6 py-5 border-b border-[var(--border-color)] flex items-center justify-between bg-gradient-to-r from-purple-950/30 via-transparent to-transparent">
+        <div className="px-6 py-5 border-b border-[var(--border-color)] flex items-center justify-between bg-gradient-to-r from-purple-950/30 via-transparent to-transparent shrink-0">
           <div className="space-y-0.5">
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-purple-400 uppercase tracking-wider">
               <span><ScheduleIcon name="calendar" /></span>
@@ -60,7 +60,7 @@ export default function PlanOptionsModal({
         </div>
 
         {/* Modal Content */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1">
+        <div className="p-6 overflow-y-auto space-y-6 flex-1 min-h-0">
           {/* Strategy Tabs */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             {previewData.options.map((opt) => {

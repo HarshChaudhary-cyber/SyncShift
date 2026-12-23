@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   isPortalAllowed,
   getPortalRedirect,
@@ -106,4 +109,29 @@ test('loading, error, empty, and retry authentication states behave deterministi
   );
   assert.equal(sessionErr.status, 'error');
   assert.equal(sessionErr.verified, false);
+});
+
+const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('university workspace CSS does not force flex-wrap onto flex-col or modal dialogs', () => {
+  const workspaceCss = fs.readFileSync(
+    path.join(APP_ROOT, 'components', 'unified', 'workspace.css'),
+    'utf8'
+  );
+  assert.doesNotMatch(workspaceCss, /\.university-content\s+:where\(\.flex\)\s*\{/);
+  assert.match(workspaceCss, /\.university-content\s+:where\(\.flex:not\(\.flex-col\):not\(\.flex-nowrap\):not\(\[role="dialog"\]\):not\(\[role="dialog"\] \*\)\)/);
+});
+
+test('university impact and publish modals keep vertical flex-col layout with non-shrinking header/footer', () => {
+  for (const relPath of [
+    ['components', 'university', 'TimetableImpactModal.tsx'],
+    ['components', 'university', 'TimetablePublishModal.tsx'],
+  ]) {
+    const src = fs.readFileSync(path.join(APP_ROOT, ...relPath), 'utf8');
+    assert.match(src, /role="dialog"/);
+    assert.match(src, /aria-modal="true"/);
+    assert.match(src, /flex flex-col flex-nowrap/);
+    assert.match(src, /flex-1 min-h-0/);
+    assert.match(src, /shrink-0/);
+  }
 });
