@@ -16,6 +16,16 @@ set -e
 
 echo "[entrypoint] Running Alembic migrations..."
 alembic upgrade head
-echo "[entrypoint] Migrations complete. Starting Uvicorn..."
+echo "[entrypoint] Migrations complete."
 
+if [ "${AUTO_SEED_DEMO:-false}" = "true" ] && [ "${ENV:-development}" = "development" ]; then
+    case "${DATABASE_URL:-}" in
+        *-demo.db|*_demo.db)
+            echo "[entrypoint] Ensuring synthetic demo accounts are seeded and verified..."
+            python seed_demo.py --verify
+            ;;
+    esac
+fi
+
+echo "[entrypoint] Starting Uvicorn..."
 exec uvicorn app.main:app --host 0.0.0.0 --port 8000
