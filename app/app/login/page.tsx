@@ -29,7 +29,7 @@ export default function LoginPage() {
   const router = useRouter();
   const { status, user, login, loginWithOAuthData, refreshUser, error: sessionError, logout } = useAuthContext();
 
-  const [authMode, setAuthMode] = useState<AuthMode>('passwordless');
+  const [authMode, setAuthMode] = useState<AuthMode>('password');
   const [institutions, setInstitutions] = useState<PublicInstitution[]>([]);
   const [selectedInstitutionId, setSelectedInstitutionId] = useState<number | undefined>(undefined);
 
@@ -438,7 +438,7 @@ export default function LoginPage() {
           </div>
           <h1 className="text-2xl font-semibold text-[var(--text-primary)] tracking-tight">Sign in to SyncShift</h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Students sign in passwordlessly with an approved Google or email address.
+            Sign in with your email and password, or use email verification / Google when configured.
           </p>
         </div>
 
@@ -509,36 +509,25 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {/* Primary Method: Continue with Google */}
-              <OAuthButtons
-                institutionId={selectedInstitutionId}
-                requireInstitution={true}
-                captchaToken={captchaToken || undefined}
-                onAuthenticated={completeAuthenticatedSession}
-                onInstitutionSelectionRequired={(payload) => {
-                  setError(null);
-                  setApprovalRequiredInfo(null);
-                  setInstitutionPicker(payload);
-                }}
-                onApprovalRequired={(info) => {
-                  setError(null);
-                  setApprovalRequiredInfo(info);
-                }}
-                onAccountLinkRequired={(msg) => {
-                  setApprovalRequiredInfo(null);
-                  setAuthMode('password');
-                  setError(msg);
-                }}
-                onError={(msg) => {
-                  setApprovalRequiredInfo(null);
-                  setError(msg);
-                }}
-              />
-
-              <OAuthDivider text="OR" />
-
-              {/* Method Switcher: Email Verification (default fallback) vs Password (staff/demo/legacy) */}
+              {/* Primary Method Switcher: Email & Password (default) vs Email code / link */}
               <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]" role="tablist" aria-label="Sign-in method">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authMode === 'password'}
+                  onClick={() => {
+                    setAuthMode('password');
+                    setError(null);
+                  }}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    authMode === 'password'
+                      ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <KeyIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Email &amp; Password</span>
+                </button>
                 <button
                   type="button"
                   role="tab"
@@ -555,23 +544,6 @@ export default function LoginPage() {
                 >
                   <EnvelopeIcon className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Email code / link</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authMode === 'password'}
-                  onClick={() => {
-                    setAuthMode('password');
-                    setError(null);
-                  }}
-                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    authMode === 'password'
-                      ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <KeyIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Staff / Password</span>
                 </button>
               </div>
 
@@ -668,7 +640,7 @@ export default function LoginPage() {
                 <form onSubmit={handlePasswordSubmit} className="space-y-4">
                   <div className="space-y-1.5">
                     <label htmlFor="identifier" className="block text-xs font-semibold text-[var(--text-secondary)]">
-                      University email or enrollment number
+                      Email address or enrollment number
                     </label>
                     <input
                       id="identifier"
@@ -752,11 +724,39 @@ export default function LoginPage() {
                         <span>Signing in…</span>
                       </>
                     ) : (
-                      <span>Sign in with password</span>
+                      <span>Sign in</span>
                     )}
                   </button>
                 </form>
               )}
+
+              <OAuthDivider text="OR" />
+
+              {/* Optional Google OAuth */}
+              <OAuthButtons
+                institutionId={selectedInstitutionId}
+                requireInstitution={true}
+                captchaToken={captchaToken || undefined}
+                onAuthenticated={completeAuthenticatedSession}
+                onInstitutionSelectionRequired={(payload) => {
+                  setError(null);
+                  setApprovalRequiredInfo(null);
+                  setInstitutionPicker(payload);
+                }}
+                onApprovalRequired={(info) => {
+                  setError(null);
+                  setApprovalRequiredInfo(info);
+                }}
+                onAccountLinkRequired={(msg) => {
+                  setApprovalRequiredInfo(null);
+                  setAuthMode('password');
+                  setError(msg);
+                }}
+                onError={(msg) => {
+                  setApprovalRequiredInfo(null);
+                  setError(msg);
+                }}
+              />
 
               {/* Institution Approval Required Banner + Request Access Route */}
               <AnimatePresence>

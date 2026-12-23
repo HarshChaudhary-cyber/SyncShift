@@ -26,7 +26,7 @@ $env:NEXT_PUBLIC_API_BASE_URL = 'http://127.0.0.1:8000/api/v1'
 npm run dev
 ```
 
-Open `http://localhost:3000/login`. Use **Staff / Password** mode with the demo emails/passwords (`SyncAdmin2026!`, `SyncTeacher1!2026`, `SyncTeacher2!2026`, `SyncStudent1!2026`, `SyncStudent2!2026`) or a student enrollment number with the correct university selected. Demo credentials are stored in Git-ignored `backend/.demo-credentials.json`.
+Open `http://localhost:3000/login`. Use **Email & Password** mode (selected by default) with the demo emails/passwords (`SyncAdmin2026!`, `SyncTeacher1!2026`, `SyncTeacher2!2026`, `SyncStudent1!2026`, `SyncStudent2!2026`) or a student enrollment number with the correct university selected. Demo credentials are stored in Git-ignored `backend/.demo-credentials.json`.
 
 To test institution-approved passwordless student onboarding, CSV bulk import, email registration policies, and administrator-approved email changes:
 - Sign in as Administrator (`admin.demo@ssdemo.example`) and open `/university/admissions` (or `/university/settings` for Option A vs Option B email policies).
