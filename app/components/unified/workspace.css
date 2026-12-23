@@ -921,7 +921,7 @@
 .university-content :where(p, h1, h2, h3, label, button, a) {
   overflow-wrap: anywhere;
 }
-.university-content :where(.flex) {
+.university-content :where(.flex:not(.flex-col):not(.flex-nowrap):not([role="dialog"]):not([role="dialog"] *)) {
   flex-wrap: wrap;
 }
 

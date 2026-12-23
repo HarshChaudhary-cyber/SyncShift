@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   TimetableImpactResponse,
   StudentImpactDetail,
@@ -39,6 +39,17 @@ export default function TimetableImpactModal({
 }: TimetableImpactModalProps) {
   const [activeTab, setActiveTab] = useState<'students' | 'room' | 'faculty'>('students');
   const [conflictFilter, setConflictFilter] = useState<string>('all');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isApplying) {
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isApplying, onCancel]);
 
   if (!isOpen) return null;
 
@@ -92,15 +103,23 @@ export default function TimetableImpactModal({
   const badgeInfo = getSeverityBadge(summary?.severity);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
+    <div
+      className="viewport-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[var(--modal-overlay)] backdrop-blur-sm animate-fade-in"
+      onClick={() => {
+        if (!isApplying) onCancel();
+      }}
+    >
       <div
-        className="relative w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="impact-modal-title"
+        className="relative w-full max-w-3xl bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-color)] rounded-2xl shadow-2xl overflow-hidden flex flex-col flex-nowrap min-w-0 max-h-[calc(var(--visible-viewport-height,100dvh)-1rem)] sm:max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 flex items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3">
+        <div className="p-4 sm:p-6 border-b border-[var(--border-color)] bg-[var(--bg-secondary)] flex items-start justify-between gap-4 shrink-0">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <span className="px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider rounded-md bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
                 Review Timetable Change
               </span>
@@ -111,18 +130,19 @@ export default function TimetableImpactModal({
                 {badgeInfo.label}
               </span>
             </div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-2">
+            <h2 id="impact-modal-title" className="text-lg sm:text-xl font-bold text-[var(--text-primary)] mt-2 break-words">
               {before?.course_code || 'Course'} {before?.section_code ? `(${before.section_code})` : ''}
               {before?.course_name ? ` — ${before.course_name}` : ''}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               Review affected students, rooms, and instructor schedules before applying this change.
             </p>
           </div>
           <button
+            type="button"
             onClick={onCancel}
             disabled={isApplying}
-            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-lg hover:bg-[var(--bg-hover)] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
             aria-label="Close dialog"
           >
             <XMarkIcon className="w-5 h-5" aria-hidden="true" />
@@ -130,7 +150,7 @@ export default function TimetableImpactModal({
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 sm:space-y-6 flex-1 min-h-0">
           {isLoading ? (
             <div className="py-16 text-center space-y-3">
               <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
@@ -181,49 +201,49 @@ export default function TimetableImpactModal({
               )}
 
               {/* Before vs After Comparison Card */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 dark:bg-slate-950/60 p-4 rounded-xl border border-slate-200 dark:border-slate-800/80">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[var(--bg-secondary)] p-4 rounded-xl border border-[var(--border-color)]">
                 {/* BEFORE */}
-                <div className="space-y-2 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-800 pb-3 md:pb-0 md:pr-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Current Schedule (Before)</span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">Saved</span>
+                <div className="space-y-2 border-b md:border-b-0 md:border-r border-[var(--border-color)] pb-3 md:pb-0 md:pr-4 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Current Schedule (Before)</span>
+                    <span className="text-xs px-2 py-0.5 rounded bg-[var(--bg-tertiary)] text-[var(--text-secondary)] font-medium shrink-0">Saved</span>
                   </div>
-                  <div className="text-base font-semibold text-slate-900 dark:text-white">
+                  <div className="text-base font-semibold text-[var(--text-primary)]">
                     {before?.day_name} • {before?.start_time} – {before?.end_time}
                   </div>
-                  <div className="text-xs text-slate-600 dark:text-slate-400 flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5">
-                      <BuildingOfficeIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" aria-hidden="true" />
-                      <span className="text-slate-800 dark:text-slate-300 font-medium">{before?.room_label || 'No room assigned'}</span>
-                      {before?.room_capacity && ` (Capacity: ${before.room_capacity})`}
+                  <div className="text-xs text-[var(--text-secondary)] flex flex-col gap-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <BuildingOfficeIcon className="w-3.5 h-3.5 text-[var(--text-muted)] flex-shrink-0" aria-hidden="true" />
+                      <span className="text-[var(--text-primary)] font-medium truncate">{before?.room_label || 'No room assigned'}</span>
+                      {before?.room_capacity && <span className="shrink-0">(Capacity: {before.room_capacity})</span>}
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <AcademicCapIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" aria-hidden="true" />
-                      <span className="text-slate-800 dark:text-slate-300 font-medium">{before?.faculty_name || 'No instructor override'}</span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <AcademicCapIcon className="w-3.5 h-3.5 text-[var(--text-muted)] flex-shrink-0" aria-hidden="true" />
+                      <span className="text-[var(--text-primary)] font-medium truncate">{before?.faculty_name || 'No instructor override'}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* AFTER */}
-                <div className="space-y-2 md:pl-2">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-2 md:pl-2 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Proposed Change (After)</span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 font-medium">
+                    <span className="text-xs px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 font-medium shrink-0">
                       Pending
                     </span>
                   </div>
                   <div className="text-base font-bold text-indigo-700 dark:text-indigo-300">
                     {after?.day_name} • {after?.start_time} – {after?.end_time}
                   </div>
-                  <div className="text-xs text-slate-600 dark:text-slate-400 flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5">
-                      <BuildingOfficeIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" aria-hidden="true" />
-                      <span className="text-slate-800 dark:text-slate-300 font-medium">{after?.room_label || 'No room assigned'}</span>
-                      {after?.room_capacity && ` (Capacity: ${after.room_capacity})`}
+                  <div className="text-xs text-[var(--text-secondary)] flex flex-col gap-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <BuildingOfficeIcon className="w-3.5 h-3.5 text-[var(--text-muted)] flex-shrink-0" aria-hidden="true" />
+                      <span className="text-[var(--text-primary)] font-medium truncate">{after?.room_label || 'No room assigned'}</span>
+                      {after?.room_capacity && <span className="shrink-0">(Capacity: {after.room_capacity})</span>}
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <AcademicCapIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" aria-hidden="true" />
-                      <span className="text-slate-800 dark:text-slate-300 font-medium">{after?.faculty_name || 'No instructor override'}</span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <AcademicCapIcon className="w-3.5 h-3.5 text-[var(--text-muted)] flex-shrink-0" aria-hidden="true" />
+                      <span className="text-[var(--text-primary)] font-medium truncate">{after?.faculty_name || 'No instructor override'}</span>
                     </div>
                   </div>
                 </div>
@@ -231,14 +251,14 @@ export default function TimetableImpactModal({
 
               {/* Aggregate Impact Summary Cards (Aggregate First) */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-xl">
-                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Students Affected</p>
-                  <p className="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">{summary?.students_affected ?? 0}</p>
-                  <p className="text-[10px] text-slate-500 mt-0.5">Enrolled in section</p>
+                <div className="p-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl">
+                  <p className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">Students Affected</p>
+                  <p className="text-2xl font-bold text-[var(--text-primary)] mt-0.5">{summary?.students_affected ?? 0}</p>
+                  <p className="text-[10px] text-[var(--text-muted)] mt-0.5">Enrolled in section</p>
                 </div>
 
-                <div className="p-3 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-xl">
-                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">New Conflicts</p>
+                <div className="p-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl">
+                  <p className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">New Conflicts</p>
                   <p
                     className={`text-2xl font-bold mt-0.5 ${
                       (summary?.new_conflicts ?? 0) > 0 ? 'text-orange-600 dark:text-orange-400' : 'text-emerald-600 dark:text-emerald-400'
@@ -246,19 +266,19 @@ export default function TimetableImpactModal({
                   >
                     {summary?.new_conflicts ?? 0}
                   </p>
-                  <p className="text-[10px] text-slate-500 mt-0.5">
+                  <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
                     Academic clashes only; private schedules excluded
                   </p>
                 </div>
 
-                <div className="p-3 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-xl">
-                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Resolved Conflicts</p>
+                <div className="p-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl">
+                  <p className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">Resolved Conflicts</p>
                   <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">{summary?.resolved_conflicts ?? 0}</p>
-                  <p className="text-[10px] text-slate-500 mt-0.5">Cleared by move</p>
+                  <p className="text-[10px] text-[var(--text-muted)] mt-0.5">Cleared by move</p>
                 </div>
 
-                <div className="p-3 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-xl">
-                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Room & Faculty</p>
+                <div className="p-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl">
+                  <p className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">Room & Faculty</p>
                   <p
                     className={`text-base font-bold mt-1 ${
                       isBlocked ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
@@ -266,43 +286,52 @@ export default function TimetableImpactModal({
                   >
                     {isBlocked ? 'Issue Detected' : 'All Clear'}
                   </p>
-                  <p className="text-[10px] text-slate-500 mt-0.5">
+                  <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
                     {summary?.room_issues.length ? 'Room overlap/cap' : 'Zero collisions'}
                   </p>
                 </div>
               </div>
 
               {/* Tabs for Details */}
-              <div className="border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
-                <div className="flex gap-2">
+              <div className="border-b border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 sm:pb-0">
+                <div role="tablist" aria-label="Impact details" className="flex flex-wrap gap-1 sm:gap-2">
                   <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'students'}
                     onClick={() => setActiveTab('students')}
                     className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                       activeTab === 'students'
                         ? 'border-indigo-600 dark:border-indigo-500 text-indigo-700 dark:text-indigo-300'
-                        : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <UsersIcon className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Affected Students ({students.length})</span>
                   </button>
                   <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'room'}
                     onClick={() => setActiveTab('room')}
                     className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                       activeTab === 'room'
                         ? 'border-indigo-600 dark:border-indigo-500 text-indigo-700 dark:text-indigo-300'
-                        : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <BuildingOfficeIcon className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Room Capacity & Details</span>
                   </button>
                   <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'faculty'}
                     onClick={() => setActiveTab('faculty')}
                     className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                       activeTab === 'faculty'
                         ? 'border-indigo-600 dark:border-indigo-500 text-indigo-700 dark:text-indigo-300'
-                        : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <AcademicCapIcon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -311,7 +340,7 @@ export default function TimetableImpactModal({
                 </div>
 
                 {activeTab === 'students' && (
-                  <div className="flex items-center gap-1.5 pb-2 w-64">
+                  <div className="w-full sm:w-64 shrink-0 sm:pb-2">
                     <CustomSelect
                       options={[
                         { value: 'all', label: `All Students (${students.length})` },
@@ -332,24 +361,24 @@ export default function TimetableImpactModal({
               {activeTab === 'students' && (
                 <div className="space-y-2">
                   {filteredStudents.length === 0 ? (
-                    <div className="py-8 text-center text-slate-500 dark:text-slate-400 text-xs">
+                    <div className="py-8 text-center text-[var(--text-muted)] text-xs">
                       No student records match the selected filter.
                     </div>
                   ) : (
-                    <div className="divide-y divide-slate-200 dark:divide-slate-800/80 max-h-56 overflow-y-auto pr-1">
+                    <div className="divide-y divide-[var(--border-color)] max-h-56 overflow-y-auto pr-1">
                       {filteredStudents.map((s, idx) => (
-                        <div key={idx} className="py-2.5 flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2">
-                            <span className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center text-[10px] font-semibold">
+                        <div key={idx} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <span className="w-6 h-6 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] flex items-center justify-center text-[10px] font-semibold shrink-0">
                               {s.student_id}
                             </span>
-                            <div>
-                              <p className="font-semibold text-slate-900 dark:text-white">{s.student_name}</p>
-                              <p className="text-slate-500 dark:text-slate-400 text-[11px]">{s.conflict_description}</p>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-[var(--text-primary)] truncate">{s.student_name}</p>
+                              <p className="text-[var(--text-secondary)] text-[11px] break-words">{s.conflict_description}</p>
                             </div>
                           </div>
 
-                          <div className="text-right">
+                          <div className="text-right shrink-0">
                             {s.conflict_type === 'none' ? (
                               <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                                 Shifted (OK)
@@ -382,21 +411,21 @@ export default function TimetableImpactModal({
 
               {/* Tab 2: Room Capacity & Details */}
               {activeTab === 'room' && (
-                <div className="space-y-4 p-2 text-xs">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-3 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1">
-                      <p className="text-slate-500 dark:text-slate-400 uppercase font-semibold text-[10px]">Assigned Room</p>
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">{after?.room_label || 'None assigned'}</p>
-                      <p className="text-slate-600 dark:text-slate-400">
-                        Room Capacity: <span className="text-slate-900 dark:text-white font-semibold">{after?.room_capacity ?? 'N/A'}</span>
+                <div className="space-y-4 p-1 sm:p-2 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="p-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl space-y-1">
+                      <p className="text-[var(--text-muted)] uppercase font-semibold text-[10px]">Assigned Room</p>
+                      <p className="text-sm font-bold text-[var(--text-primary)]">{after?.room_label || 'None assigned'}</p>
+                      <p className="text-[var(--text-secondary)]">
+                        Room Capacity: <span className="text-[var(--text-primary)] font-semibold">{after?.room_capacity ?? 'N/A'}</span>
                       </p>
                     </div>
-                    <div className="p-3 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1">
-                      <p className="text-slate-500 dark:text-slate-400 uppercase font-semibold text-[10px]">Section Enrollment</p>
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    <div className="p-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl space-y-1">
+                      <p className="text-[var(--text-muted)] uppercase font-semibold text-[10px]">Section Enrollment</p>
+                      <p className="text-sm font-bold text-[var(--text-primary)]">
                         {before?.section_capacity ? `${summary?.students_affected || 0} / ${before.section_capacity} enrolled` : `${summary?.students_affected || 0} enrolled`}
                       </p>
-                      <p className="text-slate-600 dark:text-slate-400">
+                      <p className="text-[var(--text-secondary)]">
                         Room Fit:{' '}
                         {after?.room_capacity && before?.section_capacity ? (
                           after.room_capacity >= before.section_capacity ? (
@@ -411,7 +440,7 @@ export default function TimetableImpactModal({
                             </span>
                           )
                         ) : (
-                          <span className="text-slate-500 dark:text-slate-400">Unrestricted</span>
+                          <span className="text-[var(--text-muted)]">Unrestricted</span>
                         )}
                       </p>
                     </div>
@@ -432,11 +461,11 @@ export default function TimetableImpactModal({
 
               {/* Tab 3: Faculty Schedule */}
               {activeTab === 'faculty' && (
-                <div className="space-y-3 p-2 text-xs">
-                  <div className="p-3 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1">
-                    <p className="text-slate-500 dark:text-slate-400 uppercase font-semibold text-[10px]">Assigned Faculty</p>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">{after?.faculty_name || 'No instructor assigned'}</p>
-                    <p className="text-slate-600 dark:text-slate-400">
+                <div className="space-y-3 p-1 sm:p-2 text-xs">
+                  <div className="p-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl space-y-1">
+                    <p className="text-[var(--text-muted)] uppercase font-semibold text-[10px]">Assigned Faculty</p>
+                    <p className="text-sm font-bold text-[var(--text-primary)]">{after?.faculty_name || 'No instructor assigned'}</p>
+                    <p className="text-[var(--text-secondary)]">
                       Status:{' '}
                       {summary?.faculty_issues.length === 0 ? (
                         <span className="text-emerald-700 dark:text-emerald-400 font-semibold inline-flex items-center gap-1">
@@ -469,8 +498,8 @@ export default function TimetableImpactModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between gap-3">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="p-4 border-t border-[var(--border-color)] bg-[var(--bg-secondary)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+          <div className="text-xs text-[var(--text-secondary)]">
             {isBlocked ? (
               <span className="text-rose-600 dark:text-rose-400 font-medium">Resolving blocking constraints is required to apply.</span>
             ) : (
@@ -478,20 +507,22 @@ export default function TimetableImpactModal({
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center justify-end gap-2 shrink-0 w-full sm:w-auto">
             <button
+              type="button"
               onClick={onCancel}
               disabled={isApplying}
-              className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
             >
               Cancel
             </button>
 
             {!isBlocked && (
               <button
+                type="button"
                 onClick={onApply}
                 disabled={isApplying || isLoading}
-                className="px-5 py-2 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white rounded-xl text-xs font-semibold shadow-md hover:shadow-indigo-500/25 transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="px-5 py-2 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white rounded-xl text-xs font-semibold shadow-md hover:shadow-indigo-500/25 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 {isApplying ? (
                   <>

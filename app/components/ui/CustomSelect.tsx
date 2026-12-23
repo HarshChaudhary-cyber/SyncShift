@@ -102,8 +102,23 @@ export default function CustomSelect({
 
     if (containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const spaceAbove = rect.top;
+      let boundBottom = window.innerHeight;
+      let boundTop = 0;
+
+      // Also respect any clipping/scrolling ancestor (e.g., modal body containers)
+      let parent = containerRef.current.parentElement;
+      while (parent && parent !== document.body && parent !== document.documentElement) {
+        const overflowY = window.getComputedStyle(parent).overflowY;
+        if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'hidden') {
+          const pRect = parent.getBoundingClientRect();
+          boundBottom = Math.min(boundBottom, pRect.bottom);
+          boundTop = Math.max(boundTop, pRect.top);
+        }
+        parent = parent.parentElement;
+      }
+
+      const spaceBelow = boundBottom - rect.bottom;
+      const spaceAbove = rect.top - boundTop;
       // If less than 280px below and more space above, drop up
       setDropUp(spaceBelow < 280 && spaceAbove > spaceBelow);
     }

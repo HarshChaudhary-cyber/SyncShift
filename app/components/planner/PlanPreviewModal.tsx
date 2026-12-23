@@ -107,7 +107,7 @@ export default function PlanPreviewModal({
 
   return (
     <div className="viewport-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--modal-overlay)] backdrop-blur-xs">
-      <div className="viewport-dialog bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200">
+      <div role="dialog" aria-modal="true" className="viewport-dialog bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col flex-nowrap max-h-[90vh] animate-fade-in">
         {/* Header */}
         <div className="px-6 py-4 border-b border-[var(--border-color)] flex items-center justify-between shrink-0">
           <div>
@@ -130,7 +130,7 @@ export default function PlanPreviewModal({
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-4 flex-1">
+        <div className="p-6 overflow-y-auto space-y-4 flex-1 min-h-0">
           {/* Error Message */}
           {error && (
             <div className="p-3 bg-rose-50 dark:bg-red-950/40 border border-rose-200 dark:border-red-800/80 rounded-xl text-xs text-rose-700 dark:text-red-300">

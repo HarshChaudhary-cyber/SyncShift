@@ -501,7 +501,7 @@ export default function TimetableDetailPage() {
 
       {/* Success Notification Banner */}
       {successNotice && (
-        <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/40 rounded-xl flex items-center justify-between gap-3 text-emerald-900 dark:text-emerald-200 text-sm animate-in fade-in">
+        <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/40 rounded-xl flex items-center justify-between gap-3 text-emerald-900 dark:text-emerald-200 text-sm animate-fade-in">
           <div className="flex items-center gap-2.5">
             <CheckCircleIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" aria-hidden="true" />
             <span>{successNotice}</span>
@@ -517,7 +517,7 @@ export default function TimetableDetailPage() {
 
       {/* Change Preview Mode Banner */}
       {proposedChange && (
-        <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-500/50 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3 text-amber-900 dark:text-amber-200 text-sm animate-in fade-in shadow-md">
+        <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-500/50 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3 text-amber-900 dark:text-amber-200 text-sm animate-fade-in shadow-md">
           <div className="flex items-center gap-3">
             <span className="px-2.5 py-1 text-xs font-bold uppercase tracking-wider rounded-md bg-amber-500 text-slate-950 shadow-sm shrink-0">
               Change Preview
@@ -791,7 +791,7 @@ export default function TimetableDetailPage() {
       {/* Meeting Create / Edit Modal */}
       {meetingModalOpen && (
         <div className="viewport-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="viewport-dialog bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-150">
+          <div role="dialog" aria-modal="true" className="viewport-dialog bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-fade-in">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 {editingMeeting ? 'Edit Scheduled Meeting' : 'Schedule New Course Meeting'}

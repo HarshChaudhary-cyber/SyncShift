@@ -138,28 +138,52 @@ export default function TimetablePublishModal({
     }
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loading) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, loading, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-      <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div
+      className="viewport-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[var(--modal-overlay)] backdrop-blur-sm animate-fade-in"
+      onClick={() => {
+        if (!loading) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="publish-modal-title"
+        className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col flex-nowrap min-w-0 max-h-[calc(var(--visible-viewport-height,100dvh)-1rem)] sm:max-h-[90vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[var(--border-color)] flex items-center justify-between bg-[var(--bg-secondary)]">
-          <div>
-            <h3 className="text-base font-bold text-[var(--text-primary)]">
+        <div className="px-4 sm:px-6 py-4 border-b border-[var(--border-color)] flex items-center justify-between gap-3 bg-[var(--bg-secondary)] shrink-0">
+          <div className="min-w-0 flex-1">
+            <h3 id="publish-modal-title" className="text-base font-bold text-[var(--text-primary)] truncate">
               {step === 'result'
                 ? 'Timetable Published'
                 : step === 'delivery_report'
                 ? 'Student Notification Delivery Report'
                 : 'Publish University Timetable'}
             </h3>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-xs text-[var(--text-secondary)] truncate">
               {timetableName} • Version {targetVersion?.version_number || 1}
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--border-color)] transition cursor-pointer"
+            disabled={loading}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--border-color)] transition cursor-pointer shrink-0 disabled:opacity-50"
             aria-label="Close dialog"
           >
             <XMarkIcon className="w-5 h-5" aria-hidden="true" />
@@ -167,7 +191,7 @@ export default function TimetablePublishModal({
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto space-y-4 flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1 min-h-0">
           {error && (
             <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 text-xs font-medium flex items-center gap-1.5">
               <ExclamationTriangleIcon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
@@ -282,7 +306,7 @@ export default function TimetablePublishModal({
               </div>
 
               {/* Metrics Grid */}
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-center">
                   <div className="text-xl font-black text-indigo-700 dark:text-indigo-400">
                     {publishResult.notification_summary?.students_affected ?? 0}
@@ -314,7 +338,7 @@ export default function TimetablePublishModal({
                 <span className="text-xs font-bold text-[var(--text-primary)] block">
                   Notification Delivery Channels:
                 </span>
-                <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                   <div className="flex items-center gap-1.5 p-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)]">
                     <CheckCircleIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" aria-hidden="true" />
                     <div>
@@ -398,10 +422,11 @@ export default function TimetablePublishModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-[var(--border-color)] bg-[var(--bg-secondary)] flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-4 border-t border-[var(--border-color)] bg-[var(--bg-secondary)] flex flex-wrap items-center justify-between gap-3 shrink-0">
           {step === 'check' && (
             <>
               <button
+                type="button"
                 onClick={onClose}
                 disabled={loading}
                 className="px-4 py-2 rounded-xl border border-[var(--border-color)] hover:bg-[var(--bg-card)] text-xs font-medium text-[var(--text-secondary)] transition cursor-pointer"
@@ -409,6 +434,7 @@ export default function TimetablePublishModal({
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handlePublish}
                 disabled={loading || !checklist?.is_publishable}
                 className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition cursor-pointer flex items-center gap-1.5"
@@ -422,6 +448,7 @@ export default function TimetablePublishModal({
           {step === 'result' && (
             <>
               <button
+                type="button"
                 onClick={handleOpenDeliveryReport}
                 className="px-4 py-2 rounded-xl border border-[var(--border-color)] hover:bg-[var(--bg-card)] text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition cursor-pointer flex items-center gap-1.5"
               >
@@ -429,6 +456,7 @@ export default function TimetablePublishModal({
                 <span>View Delivery Report</span>
               </button>
               <button
+                type="button"
                 onClick={onClose}
                 className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
               >
@@ -440,6 +468,7 @@ export default function TimetablePublishModal({
           {step === 'delivery_report' && (
             <div className="w-full flex justify-end">
               <button
+                type="button"
                 onClick={onClose}
                 className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
               >
